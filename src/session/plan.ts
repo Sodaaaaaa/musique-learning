@@ -1,0 +1,266 @@
+// Composition automatique d'une séance selon la durée choisie.
+// Une séance contient toujours au moins une leçon et au moins un exercice, plus des conseils :
+//   conseil d'installation → échauffement → leçon(s) → (conseil) → exercices de révision → conseil de fin.
+import { ALL_LESSONS, lessonById, type Exercise } from '../data/curriculum'
+import { pieceById } from '../data/pieces'
+import { pickTip, type TipCategory } from '../data/tips'
+import type { Letter } from '../music/notes'
+import type { State } from '../store'
+
+export type PlanItem =
+  | { kind: 'tip'; tipId: string; minutes: number; label: string }
+  | { kind: 'lesson'; lessonId: string; minutes: number; review?: boolean }
+  | { kind: 'exercise'; ex: Exercise; minutes: number; why: string }
+
+export const planMinutes = (plan: PlanItem[]) => plan.reduce((a, x) => a + x.minutes, 0)
+
+// ---- Durées estimées ----
+const readingMinutes = (rounds: number) => Math.max(1, Math.round((rounds * 8) / 60 * 2) / 2)
+const keysMinutes = (rounds: number) => Math.max(1, Math.round((rounds * 6) / 60 * 2) / 2)
+export function pieceMinutes(pieceId: string): number {
+  const p = pieceById(pieceId)
+  if (!p) return 2
+  const measures = p.rh.split('|').length
+  const sec = (measures * (p.beats ?? 4) * 60) / p.tempo
+  // écoute + 2 essais, en mode attente un peu plus lent
+  return Math.max(2, Math.round(((sec * 3.2 + 20) / 60) * 2) / 2)
+}
+export function exerciseMinutes(ex: Exercise): number {
+  if (ex.kind === 'keys') return keysMinutes(ex.rounds)
+  if (ex.kind === 'reading') return ex.durationSec ? Math.ceil(ex.durationSec / 60) + 0.5 : readingMinutes(ex.rounds ?? 12)
+  return pieceMinutes(ex.pieceId)
+}
+
+// ---- Ce que l'élève connaît ----
+interface Knowledge {
+  letters: Set<Letter>
+  notes: Set<string>
+  pieces: { pieceId: string; hands: 'both' | 'right' | 'left'; mode: 'wait' | 'tempo'; title: string; tempoPct?: number }[]
+}
+function knowledgeOf(lessonIds: string[]): Knowledge {
+  const k: Knowledge = { letters: new Set(), notes: new Set(), pieces: [] }
+  for (const id of lessonIds) {
+    const l = lessonById(id)
+    if (!l) continue
+    for (const ex of l.exercises) {
+      if (ex.kind === 'keys') ex.targets.forEach((t) => k.letters.add(t))
+      if (ex.kind === 'reading') ex.pool.forEach((n) => k.notes.add(n))
+      if (ex.kind === 'piece' && !k.pieces.some((p) => p.pieceId === ex.pieceId && p.hands === ex.hands)) {
+        k.pieces.push({ pieceId: ex.pieceId, hands: ex.hands, mode: ex.mode, title: pieceById(ex.pieceId)?.title ?? ex.title, tempoPct: ex.tempoPct })
+      }
+    }
+  }
+  return k
+}
+
+/** Leçons à faire, dans l'ordre (la suivante, puis celles qu'elle débloquera). */
+function upcomingLessons(s: State): string[] {
+  const firstTodo = ALL_LESSONS.findIndex((l) => !((s.lessons[l.id]?.stars ?? 0) >= 1))
+  if (firstTodo < 0) return []
+  return ALL_LESSONS.slice(firstTodo).filter((l) => !((s.lessons[l.id]?.stars ?? 0) >= 1)).map((l) => l.id)
+}
+
+// ---- Générateurs d'exercices ----
+type ExerciseItem = Extract<PlanItem, { kind: 'exercise' }>
+type ExGen = (k: Knowledge, s: State, budget: number, seed: number) => ExerciseItem | null
+
+const genReading: ExGen = (k, s, budget) => {
+  if (k.notes.size < 2) return null
+  const pool = [...k.notes]
+  const weak = pool
+    .map((n) => ({ n, st: s.noteStats[n] }))
+    .filter((x) => x.st && x.st.seen >= 3 && x.st.correct / x.st.seen < 0.8)
+    .map((x) => x.n)
+  const rounds = Math.min(20, Math.max(8, Math.round((budget * 60) / 8 / 2) * 2))
+  const ex: Exercise = { kind: 'reading', title: 'Lecture de notes', pool, rounds, howto: 'Joue la note affichée. Les notes que tu rates le plus reviennent plus souvent.' }
+  return { kind: 'exercise', ex, minutes: readingMinutes(rounds), why: weak.length ? 'Pour renforcer les notes qui te résistent.' : 'Pour lire de plus en plus vite.' }
+}
+
+const genKeys: ExGen = (k, _s, budget) => {
+  if (k.letters.size < 1) return null
+  const rounds = Math.min(16, Math.max(6, Math.round((budget * 60) / 6)))
+  const ex: Exercise = { kind: 'keys', title: 'Trouver les touches', targets: [...k.letters], rounds, howto: 'Repère les groupes de 2 et 3 touches noires pour trouver chaque note.' }
+  return { kind: 'exercise', ex, minutes: keysMinutes(rounds), why: 'Pour trouver les notes sur le clavier sans réfléchir.' }
+}
+
+const genPiece: ExGen = (k, s, budget, seed) => {
+  if (!k.pieces.length) return null
+  // On privilégie les morceaux les moins bien réussis.
+  const ranked = [...k.pieces].sort((a, b) => (s.pieces[a.pieceId]?.stars ?? 0) - (s.pieces[b.pieceId]?.stars ?? 0) || ((seed + a.pieceId.length) % 3) - 1)
+  const pick = ranked.find((p) => pieceMinutes(p.pieceId) <= budget + 0.5) ?? null
+  if (!pick) return null
+  const stars = s.pieces[pick.pieceId]?.stars ?? 0
+  const mode = stars >= 3 && pick.mode === 'wait' ? 'tempo' : pick.mode
+  const ex: Exercise = {
+    kind: 'piece',
+    title: pick.title,
+    pieceId: pick.pieceId,
+    hands: pick.hands,
+    mode,
+    tempoPct: mode === 'tempo' ? (pick.tempoPct ?? 70) : undefined,
+    howto: mode === 'tempo' && pick.mode === 'wait' ? 'Tu le maîtrises en mode attente : cette fois, en rythme !' : 'Vise une note de plus juste que la dernière fois.',
+  }
+  return { kind: 'exercise', ex, minutes: pieceMinutes(pick.pieceId), why: stars >= 3 ? 'Un morceau que tu aimes, pour le plaisir.' : `Révision : ${stars} ★ pour l’instant, on vise mieux.` }
+}
+
+const genChallenge: ExGen = (k) => {
+  if (k.notes.size < 3) return null
+  const ex: Exercise = { kind: 'reading', title: 'Défi 60 secondes', pool: [...k.notes], durationSec: 60, howto: 'Le plus de notes justes possible en une minute. Bats ton record !' }
+  return { kind: 'exercise', ex, minutes: 1.5, why: 'Un petit défi de vitesse pour finir en beauté.' }
+}
+
+const exKey = (ex: Exercise) => (ex.kind === 'piece' ? `piece:${ex.pieceId}` : ex.kind === 'reading' && ex.durationSec ? 'defi' : ex.kind)
+
+// ---- Composition ----
+export function buildPlan(s: State, minutes: number, seed = s.sessions.length): PlanItem[] {
+  const plan: PlanItem[] = []
+  const usedTips: string[] = []
+  const tip = (cats: TipCategory[], label: string, k: number) => {
+    const t = pickTip(cats, seed * 3 + k, usedTips)
+    usedTips.push(t.id)
+    plan.push({ kind: 'tip', tipId: t.id, minutes: 0.5, label })
+  }
+
+  const done = ALL_LESSONS.filter((l) => (s.lessons[l.id]?.stars ?? 0) >= 1).map((l) => l.id)
+  const before = knowledgeOf(done)
+  let remaining = minutes
+
+  // 1. Installation
+  tip(['posture', 'bras'], 'Avant de commencer', 0)
+  remaining -= 0.5
+
+  // 2. Échauffement (seulement avec ce qui est déjà acquis)
+  if (minutes >= 10 && done.length) {
+    const warm = before.notes.size >= 2 ? genReading(before, s, 1.5, seed) : genKeys(before, s, 1, seed) ?? genPiece(before, s, 2.5, seed)
+    if (warm) {
+      plan.push({ ...warm, why: 'Échauffement : on réveille les doigts et les yeux.' })
+      remaining -= warm.minutes
+    }
+  }
+
+  // 3. Blocs « leçon → exercice de révision », puis exercices jusqu'à la fin du temps.
+  //    Peu de nouveautés par séance (on retient mieux), et on alterne nouveau / révision.
+  const maxNew = minutes <= 10 ? 1 : minutes <= 20 ? 2 : minutes <= 30 ? 3 : 4
+  const endTip = minutes >= 10 ? 0.5 : 0
+  const todo = upcomingLessons(s)
+  const reviewPool = [...ALL_LESSONS].sort((a, b) => (s.lessons[a.id]?.best ?? 0) - (s.lessons[b.id]?.best ?? 0))
+  const known = [...done]
+  const gens: ExGen[] = [genReading, genPiece, genKeys, ...(minutes >= 20 ? [genChallenge] : [])]
+  // Nombre maximum de chaque type d'exercice dans une séance (évite les répétitions).
+  const caps: Record<string, number> = { reading: minutes >= 45 ? 4 : minutes >= 30 ? 3 : 2, keys: before.notes.size < 2 ? 2 : 1, defi: 1 }
+  const counts: Record<string, number> = {}
+  for (const p of plan) if (p.kind === 'exercise') counts[exKey(p.ex)] = (counts[exKey(p.ex)] ?? 0) + 1
+  let lessonsAdded = 0
+  let g = seed % gens.length
+  let lastType = ''
+  let pauseDone = minutes < 15
+
+  // Prochaine leçon : la suivante du parcours, ou (parcours fini) une leçon à revoir parmi les moins réussies.
+  const inPlan = (id: string) => plan.some((p) => p.kind === 'lesson' && p.lessonId === id)
+  const reviewIds = new Set<string>()
+  const nextLessonId = (): string | undefined => {
+    const fresh = todo[lessonsAdded - reviewIds.size]
+    if (fresh) {
+      // Séance courte et leçon trop longue : on la garde pour une séance plus longue et on révise une leçon courte.
+      const l = lessonById(fresh)!
+      if (lessonsAdded === 0 && l.minutes > minutes - 1) {
+        const short = reviewPool.filter((x) => done.includes(x.id) && x.minutes <= minutes - 2 && !inPlan(x.id))
+        if (short.length) return short[seed % Math.min(3, short.length)].id
+      }
+      return fresh
+    }
+    const cands = reviewPool.filter((x) => done.includes(x.id) && !inPlan(x.id))
+    return cands[seed % Math.min(3, cands.length)]?.id
+  }
+  const addLesson = (): boolean => {
+    const id = nextLessonId()
+    if (!id || inPlan(id)) return false
+    const l = lessonById(id)!
+    const review = !todo.includes(id)
+    if (review) reviewIds.add(id)
+    plan.push({ kind: 'lesson', lessonId: id, minutes: l.minutes, review })
+    known.push(id)
+    remaining -= l.minutes
+    lessonsAdded++
+    return true
+  }
+  // Morceaux déjà travaillés dans une leçon de cette séance : pas besoin de les rejouer juste après.
+  const inLessonPieces = () =>
+    new Set(plan.flatMap((p) => (p.kind === 'lesson' ? (lessonById(p.lessonId)?.exercises ?? []).flatMap((e) => (e.kind === 'piece' ? [e.pieceId] : [])) : [])))
+  const addExercise = (force: boolean, allowLessonPieces = false): boolean => {
+    const k = knowledgeOf(known)
+    const skip = allowLessonPieces ? new Set<string>() : inLessonPieces()
+    k.pieces = k.pieces.filter((p) => !counts[`piece:${p.pieceId}`] && !skip.has(p.pieceId))
+    const budget = remaining - endTip
+    for (let tries = 0; tries < gens.length; tries++) {
+      const cand = gens[(g + tries) % gens.length](k, s, Math.max(1.5, budget), seed + plan.length)
+      if (!cand) continue
+      const key = exKey(cand.ex)
+      const type = key.startsWith('piece:') ? 'piece' : key
+      if (type === lastType && !force) continue
+      if ((counts[key] ?? 0) >= (caps[key] ?? 1)) continue
+      if (cand.minutes > budget + 0.5 && !force) continue
+      plan.push(cand)
+      counts[key] = (counts[key] ?? 0) + 1
+      remaining -= cand.minutes
+      lastType = type
+      g += tries + 1
+      return true
+    }
+    return force && !allowLessonPieces ? addExercise(true, true) : false
+  }
+
+  // Toujours au moins une leçon et un exercice après elle.
+  addLesson()
+  addExercise(false)
+  let guard = 0
+  while (guard++ < 30 && remaining - endTip >= 1) {
+    if (!pauseDone && remaining <= minutes / 2) {
+      tip(['mains', 'bras', 'detente'], 'Petite pause', 1)
+      remaining -= 0.5
+      pauseDone = true
+      continue
+    }
+    const nid = nextLessonId()
+    const next = nid ? lessonById(nid) : undefined
+    const canLesson = next && lessonsAdded < maxNew && next.minutes <= remaining - endTip - 1.5
+    if (canLesson) {
+      addLesson()
+      addExercise(false)
+      continue
+    }
+    if (addExercise(false)) continue
+    // Plus d'exercice possible : une leçon de plus si elle tient, sinon on s'arrête.
+    if (!(next && next.minutes <= remaining - endTip + 1 && addLesson())) break
+  }
+  // Garantie : au moins un exercice dans la séance, même courte.
+  if (!plan.some((p) => p.kind === 'exercise')) addExercise(true)
+  if (!pauseDone && minutes >= 15) {
+    // Pause insérée avant le dernier tiers si la boucle ne l'a pas placée.
+    const at = Math.max(1, Math.round(plan.length * 0.6))
+    const t = pickTip(['mains', 'bras', 'detente'], seed * 3 + 1, usedTips)
+    usedTips.push(t.id)
+    plan.splice(at, 0, { kind: 'tip', tipId: t.id, minutes: 0.5, label: 'Petite pause' })
+  }
+
+  // 6. Fin : étirements / détente
+  if (minutes >= 10) tip(['detente'], 'Pour finir', 2)
+  return plan
+}
+
+export function planItemTitle(it: PlanItem): string {
+  if (it.kind === 'tip') return it.label
+  if (it.kind === 'lesson') return (it.review ? 'Révision : ' : 'Leçon : ') + (lessonById(it.lessonId)?.title ?? '')
+  return it.ex.title
+}
+export function planItemIcon(it: PlanItem): string {
+  return it.kind === 'tip' ? '💡' : it.kind === 'lesson' ? '📖' : it.ex.kind === 'piece' ? '🎵' : it.ex.kind === 'keys' ? '🎹' : '🎯'
+}
+
+/** « 30 s », « 2 min », « 1 min 30 ». */
+export function fmtMinutes(m: number): string {
+  if (m < 1) return `${Math.round(m * 60)} s`
+  const whole = Math.floor(m)
+  const sec = Math.round((m - whole) * 60)
+  return sec ? `${whole} min ${sec}` : `${whole} min`
+}

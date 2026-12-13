@@ -4,6 +4,9 @@ import { SessionStarter } from '../components/Session'
 import { level, nextLesson, sessionsInWeek, useStore, weekStart, weekStreak } from '../store'
 import { useMidiStatus } from '../music/input'
 import { MidiUnsupported, isTouch } from '../components/MidiHint'
+import { TipCard } from '../components/TipCard'
+import { tipOfTheDay } from '../data/tips'
+import { planItemTitle } from '../session/plan'
 
 const DAYS = ['L', 'M', 'M', 'J', 'V', 'S', 'D']
 
@@ -36,17 +39,31 @@ export function Dashboard() {
         <section className="card span2">
           {s.activeSession ? (
             <>
-              <h2>Session en cours</h2>
-              <p>Tu as prévu {Math.round(s.activeSession.plannedMs / 60_000)} min. Que veux-tu faire ?</p>
-              <div className="actions">
-                {next && <button className="btn primary" onClick={() => go(`/lecon/${next.id}`)}>Continuer le parcours</button>}
-                <button className="btn" onClick={() => go('/entrainement/adaptatif')}>Entraînement de lecture</button>
-                <button className="btn" onClick={() => go('/bibliotheque')}>Jouer un morceau</button>
+              <h2>Séance en cours</h2>
+              {(() => {
+                const a = s.activeSession
+                const plan = a.plan ?? []
+                const step = a.step ?? 0
+                return plan.length ? (
+                  <>
+                    <p>{step < plan.length ? <>Étape {step + 1}/{plan.length} : <strong>{planItemTitle(plan[step])}</strong></> : 'Programme terminé, bravo !'}</p>
+                    <div className="bar"><span style={{ width: `${Math.min(100, (step / plan.length) * 100)}%` }} /></div>
+                  </>
+                ) : (
+                  <p>Tu as prévu {Math.round(a.plannedMs / 60_000)} min.</p>
+                )
+              })()}
+              <div className="actions" style={{ marginTop: 12 }}>
+                <button className="btn primary big" onClick={() => go('/seance')}>Reprendre la séance →</button>
               </div>
+              <p className="small muted">
+                Ou en libre : {next && <><a href={`#/lecon/${next.id}`}>leçon suivante</a> · </>}
+                <a href="#/entrainement/adaptatif">lecture</a> · <a href="#/bibliotheque">un morceau</a>
+              </p>
             </>
           ) : (
             <>
-              <h2>Nouvelle session</h2>
+              <h2>Nouvelle séance</h2>
               <SessionStarter />
             </>
           )}
@@ -85,12 +102,18 @@ export function Dashboard() {
           <section className="card span2 next-lesson" onClick={() => go(`/lecon/${next.id}`)} role="button" tabIndex={0}>
             <span className="emoji">{unit.emoji}</span>
             <div>
-              <p className="muted small">Prochaine leçon · {unit.title}</p>
+              <p className="muted small">Prochaine leçon · {unit.title} · ⏱ {next.minutes} min</p>
               <h2>{next.title}</h2>
+              <p className="small">{next.goal}</p>
             </div>
             <span className="go">→</span>
           </section>
         )}
+
+        <section className="card span2">
+          <h2>Conseil du jour</h2>
+          <TipCard tip={tipOfTheDay()} compact />
+        </section>
 
         <section className="card span2">
           <h2>Entraînement rapide</h2>

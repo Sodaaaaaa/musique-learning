@@ -3,6 +3,15 @@ import type { PieceDef } from '../music/musicxml'
 
 export const PIECES: PieceDef[] = [
   {
+    id: 'cinq-doigts',
+    title: 'Cinq doigts',
+    composer: 'Échauffement',
+    level: 1,
+    tempo: 70,
+    description: 'Un doigt par touche, du pouce au petit doigt et retour.',
+    rh: 'C4q:1 D4q:2 E4q:3 F4q:4 | G4h:5 G4h:5 | G4q:5 F4q:4 E4q:3 D4q:2 | C4w:1',
+  },
+  {
     id: 'mi-re-do',
     title: 'Mi, Ré, Do',
     composer: 'Échauffement',

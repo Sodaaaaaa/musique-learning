@@ -1,6 +1,8 @@
 // Sessions de travail : choix de la durée, minuteur, fin de session avec possibilité de prolonger.
-import { useEffect, useState } from 'react'
-import { endSession, extendSession, markEndPromptShown, startSession, useStore } from '../store'
+import { useEffect, useMemo, useState } from 'react'
+import { appendPlan, endSession, extendSession, getState, markEndPromptShown, startSession, useStore } from '../store'
+import { buildPlan, fmtMinutes, planItemIcon, planItemTitle, planMinutes } from '../session/plan'
+import { go } from '../router'
 
 const DURATIONS = [5, 10, 15, 20, 30, 45]
 
@@ -9,7 +11,7 @@ export function fmt(ms: number) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
-function useNow(interval = 1000) {
+export function useNow(interval = 1000) {
   const [now, setNow] = useState(Date.now())
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), interval)
@@ -18,9 +20,28 @@ function useNow(interval = 1000) {
   return now
 }
 
+/** Prolonge la séance de `minutes` et, si le programme est fini, y ajoute de nouvelles étapes. */
+export function extendWithPlan(minutes: number, addTime = true) {
+  const s = getState()
+  const a = s.activeSession
+  if (!a) return
+  if (addTime) extendSession(minutes)
+  if (!a.plan || (a.step ?? 0) >= a.plan.length) {
+    const extra = buildPlan(s, minutes, s.sessions.length + (a.step ?? 0) + 1).filter((it) => !(it.kind === 'tip' && it.label === 'Avant de commencer'))
+    appendPlan(extra)
+  }
+}
+
 export function SessionStarter({ compact }: { compact?: boolean }) {
-  const { settings } = useStore()
-  const [min, setMin] = useState(settings.defaultSessionMin)
+  const s = useStore()
+  const [min, setMin] = useState(s.settings.defaultSessionMin)
+  // Le programme dépend de la progression, pas des notes jouées : on évite de le recalculer à chaque note.
+  const progressKey = JSON.stringify([s.lessons, s.pieces, s.sessions.length])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const plan = useMemo(() => buildPlan(getState(), min), [min, progressKey])
+  const nLessons = plan.filter((p) => p.kind === 'lesson').length
+  const nEx = plan.filter((p) => p.kind === 'exercise').length
+  const nTips = plan.filter((p) => p.kind === 'tip').length
   return (
     <div className={compact ? 'session-starter compact' : 'session-starter'}>
       {!compact && <p>Combien de temps veux-tu jouer aujourd’hui ?</p>}
@@ -31,8 +52,22 @@ export function SessionStarter({ compact }: { compact?: boolean }) {
           </button>
         ))}
       </div>
-      <button className="btn primary big" onClick={() => startSession(min)}>
-        Commencer la session
+      <div className="plan-preview">
+        <p className="small muted">
+          Au programme (≈ {Math.round(planMinutes(plan))} min) : {nLessons} leçon{nLessons > 1 ? 's' : ''}, {nEx} exercice{nEx > 1 ? 's' : ''}, {nTips} conseil{nTips > 1 ? 's' : ''}
+        </p>
+        <ol>
+          {plan.map((it, k) => (
+            <li key={k} className={`kind-${it.kind}`}>
+              <span>{planItemIcon(it)}</span>
+              <span className="plan-title">{planItemTitle(it)}</span>
+              <span className="plan-min">{fmtMinutes(it.minutes)}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
+      <button className="btn primary big" onClick={() => { startSession(min, plan); go('/seance') }}>
+        Commencer la séance
       </button>
     </div>
   )
@@ -48,7 +83,7 @@ export function SessionTimer() {
   return (
     <div className="session-timer" title="Temps restant dans la session">
       <span className="timer-bar" style={{ width: `${pct}%` }} />
-      <span>⏱ {left > 0 ? fmt(left) : 'terminé'}</span>
+      <a href="#/seance" className="timer-link">⏱ {left > 0 ? fmt(left) : 'terminé'}</a>
       <button className="link" onClick={() => endSession()}>Terminer</button>
     </div>
   )
@@ -67,6 +102,7 @@ export function SessionEndModal() {
     if (due) setOpen(true)
   }, [due])
   if (!open || !activeSession) return null
+  const stepsLeft = (activeSession.plan?.length ?? 0) - (activeSession.step ?? 0)
   const total = activeSession.notesCorrect + activeSession.notesWrong
   const close = (fn: () => void) => () => {
     fn()
@@ -80,10 +116,10 @@ export function SessionEndModal() {
           {fmt(now - activeSession.start)} de pratique · {activeSession.exercises} exercice{activeSession.exercises > 1 ? 's' : ''} ·{' '}
           {total ? `${Math.round((activeSession.notesCorrect / total) * 100)} % de notes justes` : 'aucune note jouée'}
         </p>
-        <p>Tu veux continuer encore un peu ?</p>
+        <p>{stepsLeft > 0 ? `Il reste ${stepsLeft} étape${stepsLeft > 1 ? 's' : ''} au programme. Tu veux continuer encore un peu ?` : 'Tu veux continuer encore un peu ?'}</p>
         <div className="chips">
           {[5, 10, 15].map((m) => (
-            <button key={m} className="chip" onClick={close(() => extendSession(m))}>
+            <button key={m} className="chip" onClick={close(() => extendWithPlan(m))}>
               + {m} min
             </button>
           ))}

@@ -5,6 +5,7 @@ import { get as idbGet, set as idbSet, del as idbDel } from 'idb-keyval'
 import { deleteRemoteScore, downloadScore, uploadScore } from './cloud/scores'
 import { ALL_LESSONS } from './data/curriculum'
 import type { Notation } from './music/notes'
+import type { PlanItem } from './session/plan'
 
 export interface SessionRecord {
   start: number
@@ -21,6 +22,11 @@ export interface ActiveSession {
   notesWrong: number
   exercises: number
   endPromptShown: boolean
+  /** Programme de la séance (généré selon la durée) et étape en cours. */
+  plan?: PlanItem[]
+  step?: number
+  /** Réussite par étape (0..1), undefined = pas encore faite, -1 = passée. */
+  stepResults?: (number | null)[]
 }
 export interface NoteStat {
   seen: number
@@ -124,10 +130,29 @@ export function useStore(): State {
 }
 
 // ---------- Sessions ----------
-export function startSession(minutes: number) {
+export function startSession(minutes: number, plan?: PlanItem[]) {
   mutate((s) => {
-    s.activeSession = { start: Date.now(), plannedMs: minutes * 60_000, notesCorrect: 0, notesWrong: 0, exercises: 0, endPromptShown: false }
+    s.activeSession = { start: Date.now(), plannedMs: minutes * 60_000, notesCorrect: 0, notesWrong: 0, exercises: 0, endPromptShown: false, plan, step: 0, stepResults: [] }
     s.settings.defaultSessionMin = minutes
+  })
+}
+/** Termine l'étape en cours de la séance (result = réussite 0..1, null = passée) et passe à la suivante. */
+export function completePlanStep(result: number | null) {
+  mutate((s) => {
+    const a = s.activeSession
+    if (!a?.plan) return
+    const i = a.step ?? 0
+    a.stepResults = [...(a.stepResults ?? [])]
+    a.stepResults[i] = result
+    a.step = i + 1
+  })
+}
+/** Ajoute des étapes à la séance (prolongation). */
+export function appendPlan(items: PlanItem[]) {
+  mutate((s) => {
+    const a = s.activeSession
+    if (!a) return
+    a.plan = [...(a.plan ?? []), ...items]
   })
 }
 export function extendSession(minutes: number) {
@@ -214,10 +239,11 @@ export function updateSettings(patch: Partial<State['settings']>) {
 }
 
 // ---------- Dérivés ----------
-/** Une leçon est débloquée si la précédente a au moins une étoile. */
+/** Une leçon est débloquée si elle a déjà été réussie, ou si la précédente a au moins une étoile. */
 export function isLessonUnlocked(s: State, lessonId: string): boolean {
   const idx = ALL_LESSONS.findIndex((l) => l.id === lessonId)
   if (idx <= 0) return true
+  if ((s.lessons[lessonId]?.stars ?? 0) >= 1) return true
   return (s.lessons[ALL_LESSONS[idx - 1].id]?.stars ?? 0) >= 1
 }
 export function nextLesson(s: State) {

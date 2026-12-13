@@ -17,8 +17,10 @@ export function StaffNote({ note, state }: { note: string; state?: 'good' | 'bad
         drawMeasureNumbers: false,
         drawingParameters: 'compacttight',
       })
-      osmd.current.Zoom = 1.8
     }
+    // Gravure plus petite dans les vignettes étroites (illustrations des leçons sur téléphone).
+    const w = ref.current?.clientWidth ?? 240
+    osmd.current.Zoom = w < 130 ? 1.05 : w < 180 ? 1.4 : 1.8
     const clef = Number(note.slice(-1)) >= 4 ? 'G' : 'F'
     let cancelled = false
     osmd.current.load(singleNoteXml(note, clef)).then(() => {

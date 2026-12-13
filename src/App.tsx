@@ -10,6 +10,7 @@ import { PracticePage } from './pages/Practice'
 import { LibraryPage, PiecePage } from './pages/Library'
 import { ProgressPage } from './pages/Progress'
 import { SettingsPage } from './pages/Settings'
+import { SessionPage } from './pages/SessionPage'
 
 // [chemin, icône, libellé, libellé court (barre du bas sur téléphone)]
 const NAV = [
@@ -31,7 +32,7 @@ export default function App() {
   }, [])
 
   const [page, arg] = route
-  const active = page === 'lecon' ? 'parcours' : page === 'morceau' ? 'bibliotheque' : (page ?? '')
+  const active = page === 'lecon' ? 'parcours' : page === 'morceau' ? 'bibliotheque' : page === 'seance' ? '' : (page ?? '')
 
   let content
   switch (page) {
@@ -42,6 +43,7 @@ export default function App() {
     case 'morceau': content = <PiecePage key={arg} id={arg} />; break
     case 'progres': content = <ProgressPage />; break
     case 'reglages': content = <SettingsPage />; break
+    case 'seance': content = <SessionPage />; break
     default: content = <Dashboard />
   }
 
