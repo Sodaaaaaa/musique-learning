@@ -82,7 +82,7 @@ function EmailLogin() {
     return (
       <>
         <p>
-          📬 E-mail envoyé à <strong>{email}</strong>. Clique sur le lien (depuis n’importe quel appareil) ou saisis ici le code reçu :
+          📬 E-mail envoyé à <strong>{email}</strong>. Clique sur le lien qu’il contient, depuis n’importe quel navigateur de cet appareil. Si l’e-mail contient un code, tu peux aussi le saisir ici :
         </p>
         <form className="actions" onSubmit={check}>
           <input type="text" inputMode="numeric" autoComplete="one-time-code" placeholder="123456" value={code} onChange={(e) => setCode(e.target.value)} />

@@ -8,8 +8,10 @@ const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
 export const supabase: SupabaseClient | null =
   url && key
     ? createClient(url, key, {
-        // PKCE : le retour d'OAuth arrive en ?code=… et ne gêne pas le routeur basé sur le #.
-        auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true, autoRefreshToken: true },
+        // Flux « implicit » : le lien reçu par e-mail marche dans n'importe quel navigateur
+        // (le flux PKCE exige d'ouvrir le lien là où la demande a été faite).
+        // Le jeton revient dans le # de l'adresse ; auth.ts le nettoie ensuite pour le routeur.
+        auth: { flowType: 'implicit', detectSessionInUrl: true, persistSession: true, autoRefreshToken: true },
       })
     : null
 

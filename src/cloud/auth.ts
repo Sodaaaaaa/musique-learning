@@ -63,8 +63,12 @@ export function initAuth() {
     }
     const { data } = await supabase.auth.getSession()
     apply(data.session)
-    // Nettoie l'adresse (?code=… ou ?token_hash=…).
-    if (location.search) history.replaceState(null, '', location.pathname + location.hash)
+    // Nettoie l'adresse (?code=…, ?token_hash=… ou #access_token=…).
+    const hash = /access_token=|error_description=/.test(location.hash) ? '#/' : location.hash
+    if (location.search || hash !== location.hash) {
+      history.replaceState(null, '', location.pathname + hash)
+      window.dispatchEvent(new HashChangeEvent('hashchange'))
+    }
   })()
 }
 
