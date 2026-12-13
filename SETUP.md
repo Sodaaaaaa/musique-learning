@@ -27,7 +27,17 @@ L'adresse du site sera : `https://TON-PSEUDO.github.io/musique-learning/`
    chaque utilisateur qu'à voir ses propres données.
 3. **Project Settings → API** : note la **Project URL** et la clé **anon public**.
 
-## 3. Application OAuth GitHub (5 min)
+## 3. Connexion
+
+### Par e-mail (marche tout de suite)
+
+Rien à faire de plus : le fournisseur **Email** est actif par défaut dans Supabase.
+Dans l'app, Réglages → « Recevoir un lien de connexion ». Ouvre le lien reçu **dans le même navigateur**.
+Le service d'e-mail intégré de Supabase est limité (quelques e-mails par heure, et seulement vers les adresses des membres du projet) : largement suffisant pour un usage perso.
+
+### Avec GitHub (facultatif, 5 min)
+
+⚠️ Impossible tant que ton compte GitHub est « flagged » : GitHub refuse alors toute autorisation d'application tierce.
 
 1. Sur GitHub : **Settings → Developer settings → OAuth Apps → New OAuth App**
    - Application name : `Partition piano`
@@ -39,6 +49,7 @@ L'adresse du site sera : `https://TON-PSEUDO.github.io/musique-learning/`
 4. **Authentication → URL Configuration** :
    - Site URL : `https://TON-PSEUDO.github.io/musique-learning/`
    - Redirect URLs : ajoute `https://TON-PSEUDO.github.io/musique-learning/` et `http://localhost:5173/`
+   (cette étape sert aussi pour la connexion par e-mail : fais-la même sans GitHub)
 
 ## 4. Brancher l'app
 

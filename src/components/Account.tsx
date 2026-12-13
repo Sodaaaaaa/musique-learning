@@ -1,5 +1,6 @@
 // Bouton de compte (en-tête) et carte « Compte & synchro » (réglages).
-import { signInWithGitHub, signOut, useAuth } from '../cloud/auth'
+import { useState } from 'react'
+import { signInWithEmail, signInWithGitHub, signOut, useAuth } from '../cloud/auth'
 import { useSyncStatus } from '../cloud/sync'
 
 export function AccountButton() {
@@ -7,9 +8,9 @@ export function AccountButton() {
   if (auth.status === 'disabled' || auth.status === 'loading') return null
   if (auth.status === 'signed-out')
     return (
-      <button className="btn small" onClick={() => void signInWithGitHub()}>
+      <a className="btn small" href="#/reglages">
         Se connecter
-      </button>
+      </a>
     )
   return (
     <a href="#/reglages" className="account" title={`Connecté : ${auth.name}`}>
@@ -32,8 +33,10 @@ export function AccountCard() {
       {auth.status === 'loading' && <p className="muted">Connexion…</p>}
       {auth.status === 'signed-out' && (
         <>
-          <p className="muted small">Connecte-toi avec GitHub pour retrouver ta progression et tes partitions importées sur tous tes ordinateurs.</p>
-          <button className="btn primary" onClick={() => void signInWithGitHub()}>
+          <p className="muted small">Connecte-toi pour retrouver ta progression et tes partitions importées sur tous tes ordinateurs.</p>
+          <EmailLogin />
+          <p className="muted small">ou</p>
+          <button className="btn" onClick={() => void signInWithGitHub()}>
             Se connecter avec GitHub
           </button>
         </>
@@ -55,5 +58,27 @@ export function AccountCard() {
         </>
       )}
     </section>
+  )
+}
+
+function EmailLogin() {
+  const [email, setEmail] = useState('')
+  const [state, setState] = useState<{ kind: 'idle' | 'sending' | 'sent' } | { kind: 'error'; message: string }>({ kind: 'idle' })
+  const send = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setState({ kind: 'sending' })
+    const err = await signInWithEmail(email.trim())
+    setState(err ? { kind: 'error', message: err } : { kind: 'sent' })
+  }
+  if (state.kind === 'sent')
+    return <p>📬 Lien envoyé à <strong>{email}</strong>. Ouvre-le <strong>dans ce même navigateur</strong> pour te connecter.</p>
+  return (
+    <form className="actions" onSubmit={send}>
+      <input type="email" required placeholder="ton@email.fr" value={email} onChange={(e) => setEmail(e.target.value)} />
+      <button className="btn primary" disabled={state.kind === 'sending'}>
+        {state.kind === 'sending' ? 'Envoi…' : 'Recevoir un lien de connexion'}
+      </button>
+      {state.kind === 'error' && <span className="error small">{state.message}</span>}
+    </form>
   )
 }

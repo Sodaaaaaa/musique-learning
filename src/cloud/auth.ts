@@ -36,7 +36,7 @@ function apply(session: Session | null) {
     return
   }
   const meta = user.user_metadata ?? {}
-  set({ status: 'signed-in', userId: user.id, name: meta.user_name ?? meta.full_name ?? meta.name ?? 'Moi', avatar: meta.avatar_url })
+  set({ status: 'signed-in', userId: user.id, name: meta.user_name ?? meta.full_name ?? meta.name ?? user.email ?? 'Moi', avatar: meta.avatar_url })
   if (currentUser !== user.id) {
     currentUser = user.id
     setUid(user.id)
@@ -62,6 +62,12 @@ export function initAuth() {
 export async function signInWithGitHub() {
   if (!supabase) return
   await supabase.auth.signInWithOAuth({ provider: 'github', options: { redirectTo: location.origin + location.pathname } })
+}
+/** Envoie un lien de connexion par e-mail (à ouvrir dans le même navigateur). */
+export async function signInWithEmail(email: string): Promise<string | null> {
+  if (!supabase) return 'Synchro non configurée'
+  const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } })
+  return error ? error.message : null
 }
 export async function signOut() {
   if (!supabase) return
