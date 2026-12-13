@@ -100,7 +100,13 @@ export async function initMidi() {
     access.onstatechange = refresh
     refresh()
   } catch (err) {
-    setMidiStatus({ supported: true, devices: [], error: String(err) })
+    const msg = String(err)
+    const error = /add-on|permission add-on/i.test(msg)
+      ? 'Firefox bloque le MIDI sans module complémentaire : ouvre plutôt le site dans Chrome ou Edge.'
+      : /SecurityError|NotAllowed/i.test(msg)
+        ? 'Accès au MIDI refusé. Autorise « Appareils MIDI » pour ce site (icône à gauche de l’adresse), puis recharge la page.'
+        : msg
+    setMidiStatus({ supported: true, devices: [], error })
   }
 }
 
