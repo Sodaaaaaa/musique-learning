@@ -7,7 +7,7 @@ import { initAuth } from './cloud/auth'
 import { AccountButton } from './components/Account'
 import { SessionEndModal, SessionTimer } from './components/Session'
 import { Dashboard } from './pages/Dashboard'
-import { LessonPage, PathPage } from './pages/Path'
+import { LessonPage, PathPage, PlacementPage } from './pages/Path'
 import { PracticePage } from './pages/Practice'
 import { LibraryPage, PiecePage } from './pages/Library'
 import { ProgressPage } from './pages/Progress'
@@ -41,12 +41,13 @@ export default function App() {
   }, [])
 
   const [page, arg] = route
-  const active = page === 'lecon' ? 'parcours' : page === 'morceau' ? 'bibliotheque' : page === 'seance' ? '' : (page ?? '')
+  const active = page === 'lecon' || page === 'test' ? 'parcours' : page === 'morceau' ? 'bibliotheque' : page === 'seance' ? '' : (page ?? '')
 
   let content
   switch (page) {
     case 'parcours': content = <PathPage />; break
     case 'lecon': content = <LessonPage key={arg} id={arg} />; break
+    case 'test': content = <PlacementPage key={arg} unitId={arg} />; break
     case 'entrainement': content = <PracticePage key={arg ?? ''} sub={arg} />; break
     case 'bibliotheque': content = <LibraryPage />; break
     case 'morceau': content = <PiecePage key={arg} id={arg} />; break

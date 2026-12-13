@@ -41,7 +41,7 @@ Les informations sur les applis du marché viennent de leur fonctionnement publi
 | **Série de jours** et **récompenses à collectionner** | Simply Piano, Yousician, Duolingo | Motivation au quotidien (tu avais parlé de stickers) | ✅ Ajouté |
 | Notions manquantes au parcours (silences, dièses/bémols, 3 temps, nuances, accords…) | Toutes les méthodes | Voir le rapport élève / prof | ✅ Ajouté (voir parcours) |
 | Bibliothèque de morceaux plus fournie | Tous | Plaisir et révision | ✅ Agrandie (domaine public) |
-| Test de niveau / lecture à vue standardisé | Piano Marvel | Utile surtout pour ceux qui ne partent pas de zéro | ⏳ Plus tard |
+| Test de niveau | Piano Marvel, Simply Piano | Utile surtout pour ceux qui ne partent pas de zéro | ✅ Ajouté : test de lecture pour commencer à n’importe quel chapitre |
 | Vidéo de vraies mains | Flowkey, Pianote | Très parlant, mais coûteux à produire | ❌ Hors de portée ; remplacé par doigts sur le clavier + conseils de posture |
 | Reconnaissance par micro (piano acoustique) | Simply Piano, Yousician | Pour ceux sans MIDI | ❌ Pas nécessaire (tu as un piano MIDI) |
 | Vue professeur / suivi d'élèves | Piano Marvel | Pour un prof avec plusieurs élèves | ⏳ Plus tard (export de progression déjà possible) |

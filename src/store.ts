@@ -282,6 +282,16 @@ export function recordLesson(id: string, accuracy: number) {
   })
 }
 
+/** Test de niveau réussi : les leçons avant `lessonId` sont validées (1 ★, elles reviendront en révision). */
+export function skipBefore(lessonId: string) {
+  const idx = ALL_LESSONS.findIndex((l) => l.id === lessonId)
+  mutate((s) => {
+    for (const l of ALL_LESSONS.slice(0, Math.max(0, idx))) {
+      if ((s.lessons[l.id]?.stars ?? 0) < 1) s.lessons[l.id] = { stars: 1, best: 0.5, completedAt: Date.now() }
+    }
+  })
+}
+
 export function updateSettings(patch: Partial<State['settings']>) {
   mutate((s) => {
     s.settings = { ...s.settings, ...patch }
