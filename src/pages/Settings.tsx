@@ -1,6 +1,7 @@
 import { getState, mutate, updateSettings, useStore, type State } from '../store'
 import { useMidiStatus } from '../music/input'
 import { AccountCard } from '../components/Account'
+import { MidiUnsupported } from '../components/MidiHint'
 
 export function SettingsPage() {
   const { settings } = useStore()
@@ -49,7 +50,7 @@ export function SettingsPage() {
 
       <section className="card">
         <h2>Piano MIDI</h2>
-        {!midi.supported ? <p className="error">MIDI non disponible dans ce navigateur (utilise Chrome ou Edge).</p> : midi.devices.length ? <p>Connecté : {midi.devices.join(', ')}</p> : <p className="muted">Aucun appareil détecté. Branche le piano puis attends quelques secondes.</p>}
+        {!midi.supported ? <MidiUnsupported className="banner warn" /> : midi.devices.length ? <p>Connecté : {midi.devices.join(', ')}</p> : <p className="muted">Aucun appareil détecté. Branche le piano puis attends quelques secondes.</p>}
         {midi.error && <p className="error">{midi.error}</p>}
         <p className="muted small">
           Sans piano : clique sur le clavier à l’écran, ou utilise le clavier de l’ordinateur — rangée du milieu <kbd>Q</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> <kbd>G</kbd> <kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> = Do Ré Mi Fa Sol La Si Do (AZERTY), touches noires sur la rangée du dessus, <kbd>←</kbd> <kbd>→</kbd> pour changer d’octave.

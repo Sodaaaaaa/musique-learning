@@ -3,6 +3,7 @@ import { go } from '../router'
 import { SessionStarter } from '../components/Session'
 import { level, nextLesson, sessionsInWeek, useStore, weekStart, weekStreak } from '../store'
 import { useMidiStatus } from '../music/input'
+import { MidiUnsupported, isTouch } from '../components/MidiHint'
 
 const DAYS = ['L', 'M', 'M', 'J', 'V', 'S', 'D']
 
@@ -24,9 +25,9 @@ export function Dashboard() {
     <div className="page dashboard">
       <h1>Bonjour 👋</h1>
       {!midi.supported ? (
-        <p className="banner warn">Ce navigateur ne gère pas le MIDI. Utilise Chrome ou Edge sur ordinateur pour brancher ton piano.</p>
+        <MidiUnsupported />
       ) : midi.devices.length === 0 ? (
-        <p className="banner">🎹 Branche ton piano en USB (ou MIDI Bluetooth) : il sera détecté automatiquement. En attendant, tu peux jouer à la souris ou avec le clavier de l’ordinateur.</p>
+        <p className="banner">🎹 Branche ton piano en USB (ou MIDI Bluetooth) : il sera détecté automatiquement. {isTouch ? 'En attendant, touche le clavier à l’écran.' : 'En attendant, tu peux jouer à la souris ou avec le clavier de l’ordinateur.'}</p>
       ) : (
         <p className="banner ok">🎹 Piano connecté : {midi.devices.join(', ')}</p>
       )}

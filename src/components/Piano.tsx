@@ -1,5 +1,8 @@
 // Clavier à l'écran : reflète les touches jouées sur le vrai piano, affiche les indices,
 // et se joue à la souris / au doigt.
+// Sur un petit écran, les touches gardent une largeur minimale jouable au doigt : le clavier
+// défile alors horizontalement (flèches ◀ ▶) et se recentre tout seul sur les touches à jouer.
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { emitNote, usePressedNotes } from '../music/input'
 import { isBlackKey, midiLabel } from '../music/notes'
 import { useStore } from '../store'
@@ -21,6 +24,52 @@ export function Piano({ from = 48, to = 84, marks = {}, labels }: Props) {
   for (let m = from; m <= to; m++) if (!isBlackKey(m)) whites.push(m)
   const whiteW = 100 / whites.length
 
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const [overflow, setOverflow] = useState(false)
+
+  // Centre la vue sur une touche (si le clavier dépasse de l'écran).
+  const centerOn = useCallback((midi: number, smooth: boolean) => {
+    const el = scrollRef.current
+    if (!el || el.scrollWidth <= el.clientWidth + 1) return
+    const m = isBlackKey(midi) ? midi - 1 : midi
+    const i = Math.max(0, whites.indexOf(m))
+    const x = ((i + 0.5) / whites.length) * el.scrollWidth - el.clientWidth / 2
+    el.scrollTo({ left: x, behavior: smooth ? 'smooth' : 'auto' })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [from, to])
+
+  // Au montage et au redimensionnement : détecter le débordement, centrer sur le Do central.
+  useLayoutEffect(() => {
+    const el = scrollRef.current
+    if (!el) return
+    const update = () => setOverflow(el.scrollWidth > el.clientWidth + 1)
+    update()
+    centerOn(Math.min(Math.max(60, from), to), false)
+    const ro = new ResizeObserver(update)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [from, to, centerOn])
+
+  // Quand une touche à jouer est hors de vue, on la ramène au centre.
+  const hintKey = Object.entries(marks).find(([, v]) => v === 'hint')?.[0]
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!el || hintKey === undefined) return
+    const midi = Number(hintKey)
+    const m = isBlackKey(midi) ? midi - 1 : midi
+    const i = whites.indexOf(m)
+    if (i < 0) return
+    const left = (i / whites.length) * el.scrollWidth
+    const right = ((i + 1) / whites.length) * el.scrollWidth
+    if (left < el.scrollLeft + 8 || right > el.scrollLeft + el.clientWidth - 8) centerOn(midi, true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hintKey, centerOn])
+
+  const shift = (dir: -1 | 1) => {
+    const el = scrollRef.current
+    if (el) el.scrollBy({ left: dir * (el.scrollWidth / whites.length) * 7, behavior: 'smooth' })
+  }
+
   const down = (midi: number) => (e: React.PointerEvent) => {
     e.preventDefault()
     emitNote({ type: 'on', midi, velocity: 0.6, source: 'virtual' })
@@ -28,22 +77,29 @@ export function Piano({ from = 48, to = 84, marks = {}, labels }: Props) {
   const up = (midi: number) => () => {
     if (pressed.has(midi)) emitNote({ type: 'off', midi, velocity: 0, source: 'virtual' })
   }
+  const handlers = (m: number) => ({ onPointerDown: down(m), onPointerUp: up(m), onPointerLeave: up(m), onPointerCancel: up(m) })
   const cls = (midi: number) => ['key', isBlackKey(midi) ? 'black' : 'white', pressed.has(midi) && 'pressed', marks[midi]].filter(Boolean).join(' ')
 
   return (
-    <div className="piano" role="group" aria-label="Clavier">
-      {whites.map((m, i) => (
-        <div key={m} className={cls(m)} style={{ left: `${i * whiteW}%`, width: `${whiteW}%` }} onPointerDown={down(m)} onPointerUp={up(m)} onPointerLeave={up(m)}>
-          {m === 60 && <span className="middle-c" title="Do central" />}
-          {showLabels && <span className="key-label">{midiLabel(m, settings.notation)}</span>}
+    <div className="piano-wrap">
+      {overflow && <button className="piano-shift left" onClick={() => shift(-1)} aria-label="Octave plus grave">◀</button>}
+      <div className="piano-scroll" ref={scrollRef}>
+        <div className="piano" role="group" aria-label="Clavier" style={{ '--whites': whites.length } as React.CSSProperties}>
+          {whites.map((m, i) => (
+            <div key={m} className={cls(m)} style={{ left: `${i * whiteW}%`, width: `${whiteW}%` }} {...handlers(m)}>
+              {m === 60 && <span className="middle-c" title="Do central" />}
+              {showLabels && <span className="key-label">{midiLabel(m, settings.notation)}</span>}
+            </div>
+          ))}
+          {Array.from({ length: to - from + 1 }, (_, k) => from + k)
+            .filter(isBlackKey)
+            .map((m) => {
+              const i = whites.filter((w) => w < m).length
+              return <div key={m} className={cls(m)} style={{ left: `${i * whiteW - whiteW * 0.3}%`, width: `${whiteW * 0.6}%` }} {...handlers(m)} />
+            })}
         </div>
-      ))}
-      {Array.from({ length: to - from + 1 }, (_, k) => from + k)
-        .filter(isBlackKey)
-        .map((m) => {
-          const i = whites.filter((w) => w < m).length
-          return <div key={m} className={cls(m)} style={{ left: `${i * whiteW - whiteW * 0.3}%`, width: `${whiteW * 0.6}%` }} onPointerDown={down(m)} onPointerUp={up(m)} onPointerLeave={up(m)} />
-        })}
+      </div>
+      {overflow && <button className="piano-shift right" onClick={() => shift(1)} aria-label="Octave plus aiguë">▶</button>}
     </div>
   )
 }

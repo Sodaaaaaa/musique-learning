@@ -67,6 +67,7 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
   const [metronome, setMetronome] = useState(true)
   const [autoOther, setAutoOther] = useState(true)
   const [showNames, setShowNames] = useState(true)
+  const [optionsOpen, setOptionsOpen] = useState(false)
   const [showHints, setShowHints] = useState(true)
   const [fingerings, setFingerings] = useState(true)
   const [loopOn, setLoopOn] = useState(false)
@@ -184,9 +185,32 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
   const render = useCallback(() => {
     const osmd = osmdRef.current
     if (!osmd) return
+    // Sur téléphone, on réduit la gravure pour garder plusieurs mesures par ligne.
+    const w = scoreRef.current?.clientWidth ?? 1000
+    osmd.zoom = w < 480 ? 0.65 : w < 760 ? 0.8 : 1
     osmd.render()
     computeSteps()
   }, [computeSteps])
+
+  // Rotation du téléphone / redimensionnement : on regrave la partition (hors lecture).
+  useEffect(() => {
+    const el = scoreRef.current
+    if (!el) return
+    let lastW = el.clientWidth
+    let t = 0
+    const ro = new ResizeObserver(() => {
+      const w = el.clientWidth
+      if (Math.abs(w - lastW) < 40) return
+      lastW = w
+      clearTimeout(t)
+      t = window.setTimeout(() => {
+        const st = run.current.status
+        if (st === 'idle' || st === 'done') render()
+      }, 250)
+    })
+    ro.observe(el)
+    return () => { ro.disconnect(); clearTimeout(t) }
+  }, [render])
 
   useEffect(() => {
     let cancelled = false
@@ -519,17 +543,20 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
           </div>
         )}
         <div className="group seg" role="radiogroup" aria-label="Mains">
-          <button className={hands === 'left' ? 'on' : ''} onClick={() => setHands('left')} disabled={running}>Main gauche</button>
-          <button className={hands === 'both' ? 'on' : ''} onClick={() => setHands('both')} disabled={running}>Deux mains</button>
-          <button className={hands === 'right' ? 'on' : ''} onClick={() => setHands('right')} disabled={running}>Main droite</button>
+          <button className={hands === 'left' ? 'on' : ''} onClick={() => setHands('left')} disabled={running}><span className="hide-xs">Main </span>gauche</button>
+          <button className={hands === 'both' ? 'on' : ''} onClick={() => setHands('both')} disabled={running}><span className="hide-xs">Deux mains</span><span className="show-xs">2 mains</span></button>
+          <button className={hands === 'right' ? 'on' : ''} onClick={() => setHands('right')} disabled={running}><span className="hide-xs">Main </span>droite</button>
         </div>
         <label className="group tempo">
           Tempo {effectiveTempo}
           <input type="range" min={30} max={120} step={5} value={tempoPct} onChange={(e) => setTempoPct(Number(e.target.value))} disabled={running} />
           {tempoPct}%
         </label>
+        <button className="btn small options-toggle" onClick={() => setOptionsOpen((o) => !o)} aria-expanded={optionsOpen}>
+          ⚙️ Options {optionsOpen ? '▴' : '▾'}
+        </button>
       </div>
-      <div className="player-toolbar small">
+      <div className={`player-toolbar small ${optionsOpen ? 'open' : ''}`}>
         <label><input type="checkbox" checked={showNames} onChange={(e) => setShowNames(e.target.checked)} /> Noms des notes</label>
         <label><input type="checkbox" checked={showHints} onChange={(e) => { setShowHints(e.target.checked); if (!e.target.checked) setMarks({}) }} /> Touches à jouer</label>
         <label><input type="checkbox" checked={fingerings} onChange={(e) => setFingerings(e.target.checked)} disabled={running} /> Doigtés</label>

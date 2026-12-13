@@ -11,13 +11,14 @@ import { LibraryPage, PiecePage } from './pages/Library'
 import { ProgressPage } from './pages/Progress'
 import { SettingsPage } from './pages/Settings'
 
+// [chemin, icône, libellé, libellé court (barre du bas sur téléphone)]
 const NAV = [
-  ['', 'Accueil'],
-  ['parcours', 'Parcours'],
-  ['entrainement', 'Entraînement'],
-  ['bibliotheque', 'Bibliothèque'],
-  ['progres', 'Progrès'],
-  ['reglages', 'Réglages'],
+  ['', '🏠', 'Accueil', 'Accueil'],
+  ['parcours', '🗺️', 'Parcours', 'Parcours'],
+  ['entrainement', '🎯', 'Entraînement', 'Exercices'],
+  ['bibliotheque', '📚', 'Bibliothèque', 'Morceaux'],
+  ['progres', '📈', 'Progrès', 'Progrès'],
+  ['reglages', '⚙️', 'Réglages', 'Réglages'],
 ] as const
 
 export default function App() {
@@ -47,10 +48,14 @@ export default function App() {
   return (
     <>
       <header className="topbar">
-        <a className="brand" href="#/">🎹 Partition</a>
-        <nav>
-          {NAV.map(([path, label]) => (
-            <a key={path} href={`#/${path}`} className={active === path ? 'active' : ''}>{label}</a>
+        <a className="brand" href="#/">🎹<span className="brand-name"> Partition</span></a>
+        <nav className="mainnav">
+          {NAV.map(([path, icon, label, short]) => (
+            <a key={path} href={`#/${path}`} className={active === path ? 'active' : ''} aria-label={label}>
+              <span className="nav-icon" aria-hidden>{icon}</span>
+              <span className="nav-long">{label}</span>
+              <span className="nav-short" aria-hidden>{short}</span>
+            </a>
           ))}
         </nav>
         <div className="topbar-right">

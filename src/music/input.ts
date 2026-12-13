@@ -52,6 +52,11 @@ export function usePressedNotes(): ReadonlySet<number> {
 }
 
 // ---------- MIDI ----------
+/** iPhone / iPad (iPadOS se présente comme un Mac tactile). Tous leurs navigateurs utilisent
+ *  le moteur d'Apple, qui ne gère pas le Web MIDI. */
+export const isIOS = typeof navigator !== 'undefined' &&
+  (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1))
+
 export interface MidiStatus {
   supported: boolean
   devices: string[]
