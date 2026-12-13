@@ -87,7 +87,10 @@ export async function signInWithGitHub() {
 export async function signInWithEmail(email: string): Promise<string | null> {
   if (!supabase) return 'Synchro non configurée'
   const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } })
-  return error ? error.message : null
+  if (!error) return null
+  if (/rate limit|security purposes/i.test(error.message))
+    return 'Trop d’e-mails envoyés récemment (limite de Supabase : quelques-uns par heure). Réessaie plus tard, ou connecte-toi avec GitHub.'
+  return error.message
 }
 export async function signOut() {
   if (!supabase) return
