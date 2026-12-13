@@ -1,0 +1,574 @@
+// Lecteur de partition interactif : affiche un MusicXML avec OpenSheetMusicDisplay,
+// suit le jeu au piano en mode "attente" ou "tempo", et peut jouer le morceau pour l'écouter.
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
+import { audioNow, click, playNote, successSound } from '../music/audio'
+import { useNoteInput } from '../music/input'
+import { midiLabel } from '../music/notes'
+import { recordNote, starsFor, useStore } from '../store'
+import { Piano, type KeyMark } from './Piano'
+import { Stars } from './Stars'
+
+export type Hands = 'both' | 'right' | 'left'
+export type PlayMode = 'wait' | 'tempo'
+export interface PlayResult {
+  accuracy: number
+  correct: number
+  wrong: number
+  missed: number
+}
+
+interface StepNote {
+  midi: number
+  staffIdx: number
+  el: SVGGElement | null
+}
+interface Step {
+  measure: number
+  time: number // en rondes depuis le début
+  notes: StepNote[]
+}
+
+interface Props {
+  xml: string
+  tempo?: number
+  initialMode?: PlayMode
+  initialHands?: Hands
+  initialTempoPct?: number
+  lockMode?: boolean
+  onFinish?: (r: PlayResult) => void
+}
+
+type Status = 'loading' | 'idle' | 'countin' | 'playing' | 'listening' | 'done' | 'error'
+
+const GOOD = '#16a34a'
+const BAD = '#dc2626'
+
+function colorEl(el: SVGGElement | null, color: string) {
+  if (!el) return
+  el.querySelectorAll<SVGElement>('path').forEach((p) => {
+    p.style.fill = color
+    p.style.stroke = color
+  })
+}
+
+export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = 'both', initialTempoPct = 100, lockMode, onFinish }: Props) {
+  const { settings } = useStore()
+  const scoreRef = useRef<HTMLDivElement>(null)
+  const osmdRef = useRef<OpenSheetMusicDisplay | null>(null)
+  const stepsRef = useRef<Step[]>([])
+  const cursorIdx = useRef(0)
+
+  const [status, setStatus] = useState<Status>('loading')
+  const [error, setError] = useState('')
+  const [mode, setMode] = useState<PlayMode>(initialMode)
+  const [hands, setHands] = useState<Hands>(initialHands)
+  const [tempoPct, setTempoPct] = useState(initialTempoPct)
+  const [metronome, setMetronome] = useState(true)
+  const [autoOther, setAutoOther] = useState(true)
+  const [showNames, setShowNames] = useState(true)
+  const [showHints, setShowHints] = useState(true)
+  const [fingerings, setFingerings] = useState(true)
+  const [loopOn, setLoopOn] = useState(false)
+  const [loopFrom, setLoopFrom] = useState(1)
+  const [loopTo, setLoopTo] = useState(2)
+  const [measureCount, setMeasureCount] = useState(1)
+  const [baseTempo, setBaseTempo] = useState(tempo ?? 80)
+  const [range, setRange] = useState<[number, number]>([48, 84])
+  const [, setTick] = useState(0)
+  const [marks, setMarks] = useState<Record<number, KeyMark>>({})
+  const [result, setResult] = useState<PlayResult | null>(null)
+
+  // État du moteur, hors rendu React.
+  const run = useRef({
+    status: 'idle' as Status,
+    i: 0,
+    pending: new Set<number>(),
+    correct: 0,
+    wrong: 0,
+    missed: 0,
+    total: 0,
+    start: 0,
+    end: 0,
+    t0: 0,
+    secPerWhole: 3,
+    beatSec: 0.75,
+    beats: 4,
+    nextClick: 0,
+    clickCount: 0,
+    autoIdx: 0,
+    missIdx: 0,
+    hit: new Map<number, Set<number>>(),
+    raf: 0,
+    timer: 0,
+    listen: false,
+  })
+  const cfg = useRef({ mode, hands, tempoPct, metronome, autoOther, loopOn, loopFrom, loopTo, baseTempo })
+  cfg.current = { mode, hands, tempoPct, metronome, autoOther, loopOn, loopFrom, loopTo, baseTempo }
+
+  const setRunStatus = (s: Status) => {
+    run.current.status = s
+    setStatus(s)
+  }
+
+  const isUser = (n: StepNote) => {
+    const h = cfg.current.hands
+    return h === 'both' || (h === 'right' ? n.staffIdx === 0 : n.staffIdx === 1)
+  }
+
+  // ---------- Rendu de la partition ----------
+  const computeSteps = useCallback(() => {
+    const osmd = osmdRef.current!
+    const c = osmd.cursor
+    c.show()
+    c.reset()
+    const steps: Step[] = []
+    let lo = 127
+    let hi = 0
+    while (!c.Iterator.EndReached) {
+      const notes: StepNote[] = []
+      for (const g of c.GNotesUnderCursor()) {
+        const n = g.sourceNote
+        if (!n || n.isRest() || n.IsGraceNote) continue
+        if (n.NoteTie && n.NoteTie.StartNote !== n) continue // note liée : déjà jouée
+        const staff = n.ParentStaff
+        const midi = n.halfTone + 12
+        lo = Math.min(lo, midi)
+        hi = Math.max(hi, midi)
+        let el: SVGGElement | null = null
+        try {
+          el = (g as unknown as { getSVGGElement(): SVGGElement }).getSVGGElement()
+        } catch {
+          el = null
+        }
+        notes.push({ midi, staffIdx: staff.ParentInstrument.Staves.indexOf(staff), el })
+      }
+      steps.push({ measure: c.Iterator.CurrentMeasureIndex, time: c.Iterator.CurrentEnrolledTimestamp.RealValue, notes })
+      c.next()
+    }
+    c.reset()
+    cursorIdx.current = 0
+    stepsRef.current = steps
+    const measures = osmd.Sheet.SourceMeasures.length
+    setMeasureCount(measures)
+    setLoopTo((t) => Math.min(Math.max(t, 2), measures))
+    if (hi > 0) setRange([Math.min(48, Math.floor(lo / 12) * 12), Math.max(83, Math.ceil((hi + 1) / 12) * 12 - 1)])
+    addNoteNames()
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const addNoteNames = () => {
+    const svgRoot = scoreRef.current
+    if (!svgRoot) return
+    svgRoot.querySelectorAll('.note-name').forEach((e) => e.remove())
+    const byEl = new Map<SVGGElement, number[]>()
+    for (const s of stepsRef.current) for (const n of s.notes) if (n.el) byEl.set(n.el, [...(byEl.get(n.el) ?? []), n.midi])
+    byEl.forEach((midis, el) => {
+      const svg = el.ownerSVGElement
+      if (!svg) return
+      const heads = [...el.querySelectorAll<SVGGraphicsElement>('.vf-notehead')].map((h) => h.getBBox()).sort((a, b) => b.y - a.y)
+      const sorted = [...new Set(midis)].sort((a, b) => a - b)
+      sorted.forEach((midi, k) => {
+        const box = heads[k] ?? heads[heads.length - 1] ?? el.getBBox()
+        const t = document.createElementNS('http://www.w3.org/2000/svg', 'text')
+        t.classList.add('note-name')
+        const chord = sorted.length > 1
+        t.setAttribute('x', String(chord ? box.x + box.width + 2 : box.x + box.width / 2))
+        t.setAttribute('y', String(chord ? box.y + box.height / 2 + 3 : box.y + box.height + 10))
+        t.setAttribute('text-anchor', chord ? 'start' : 'middle')
+        t.textContent = midiLabel(midi, settings.notation)
+        svg.appendChild(t)
+      })
+    })
+  }
+
+  const render = useCallback(() => {
+    const osmd = osmdRef.current
+    if (!osmd) return
+    osmd.render()
+    computeSteps()
+  }, [computeSteps])
+
+  useEffect(() => {
+    let cancelled = false
+    const el = scoreRef.current!
+    setRunStatus('loading')
+    setResult(null)
+    if (!osmdRef.current) {
+      osmdRef.current = new OpenSheetMusicDisplay(el, {
+        autoResize: false,
+        backend: 'svg',
+        drawTitle: true,
+        drawComposer: true,
+        drawPartNames: false,
+        drawMeasureNumbers: true,
+        autoBeam: true,
+        followCursor: false,
+      })
+    }
+    const osmd = osmdRef.current
+    osmd.load(xml)
+      .then(() => {
+        if (cancelled) return
+        if (!tempo) {
+          const t = osmd.Sheet.DefaultStartTempoInBpm
+          if (t && t > 20 && t < 300) setBaseTempo(Math.round(t))
+        }
+        osmd.EngravingRules.RenderFingerings = fingerings
+        render()
+        setRunStatus('idle')
+      })
+      .catch((e: unknown) => {
+        if (cancelled) return
+        setError(String(e))
+        setRunStatus('error')
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [xml]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Doigtés : nouveau rendu
+  useEffect(() => {
+    const osmd = osmdRef.current
+    if (!osmd || run.current.status === 'loading') return
+    osmd.EngravingRules.RenderFingerings = fingerings
+    stop()
+    render()
+  }, [fingerings]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Redimensionnement : nouveau rendu après une courte pause
+  useEffect(() => {
+    let t = 0
+    let lastW = scoreRef.current?.clientWidth ?? 0
+    const onResize = () => {
+      window.clearTimeout(t)
+      t = window.setTimeout(() => {
+        const w = scoreRef.current?.clientWidth ?? 0
+        if (Math.abs(w - lastW) < 40 || run.current.status === 'loading') return
+        lastW = w
+        stop()
+        render()
+      }, 300)
+    }
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [render]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => () => stop(), []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ---------- Curseur ----------
+  const moveCursorTo = (i: number) => {
+    const c = osmdRef.current!.cursor
+    if (i === cursorIdx.current + 1) c.next()
+    else if (i !== cursorIdx.current) {
+      c.reset()
+      for (let k = 0; k < i; k++) c.next()
+    }
+    cursorIdx.current = i
+    c.show()
+    const ce = c.cursorElement as HTMLElement | undefined
+    const box = scoreRef.current
+    if (ce && box) {
+      const top = ce.offsetTop - box.clientHeight / 3
+      if (Math.abs(box.scrollTop - top) > box.clientHeight / 3) box.scrollTo({ top, behavior: 'smooth' })
+    }
+  }
+
+  const resetColors = () => {
+    for (const s of stepsRef.current) for (const n of s.notes) colorEl(n.el, '')
+  }
+
+  const computeRange = (): [number, number] => {
+    const steps = stepsRef.current
+    const { loopOn, loopFrom, loopTo } = cfg.current
+    if (!loopOn) return [0, steps.length - 1]
+    let a = steps.findIndex((s) => s.measure >= loopFrom - 1)
+    let b = steps.length - 1
+    while (b > 0 && steps[b].measure > loopTo - 1) b--
+    if (a < 0) a = 0
+    return [a, Math.max(a, b)]
+  }
+
+  const stepDur = (i: number) => {
+    const steps = stepsRef.current
+    const r = run.current
+    if (i + 1 < steps.length) return (steps[i + 1].time - steps[i].time) * r.secPerWhole
+    return r.beatSec
+  }
+
+  const updateHints = () => {
+    if (!showHintsRef.current) return setMarks({})
+    const m: Record<number, KeyMark> = {}
+    run.current.pending.forEach((p) => (m[p] = 'hint'))
+    setMarks(m)
+  }
+  const showHintsRef = useRef(showHints)
+  showHintsRef.current = showHints
+
+  const flashBad = (midi: number) => {
+    setMarks((m) => ({ ...m, [midi]: 'bad' }))
+    window.setTimeout(() => updateHints(), 350)
+  }
+
+  // ---------- Contrôles ----------
+  function stop() {
+    const r = run.current
+    cancelAnimationFrame(r.raf)
+    window.clearTimeout(r.timer)
+    r.pending = new Set()
+    setMarks({})
+    if (r.status !== 'loading' && r.status !== 'error') setRunStatus('idle')
+  }
+
+  const prepare = () => {
+    stop()
+    resetColors()
+    setResult(null)
+    const r = run.current
+    const [a, b] = computeRange()
+    const osmd = osmdRef.current!
+    const ts = osmd.Sheet.SourceMeasures[0]?.ActiveTimeSignature
+    r.beats = ts?.Numerator || 4
+    const denom = ts?.Denominator || 4
+    r.secPerWhole = 240 / (cfg.current.baseTempo * (cfg.current.tempoPct / 100))
+    r.beatSec = r.secPerWhole / denom
+    r.start = a
+    r.end = b
+    r.correct = r.wrong = r.missed = 0
+    r.hit = new Map()
+    r.total = 0
+    for (let k = a; k <= b; k++) r.total += stepsRef.current[k].notes.filter(isUser).length
+    return r
+  }
+
+  const finish = () => {
+    const r = run.current
+    cancelAnimationFrame(r.raf)
+    window.clearTimeout(r.timer)
+    r.pending = new Set()
+    setMarks({})
+    if (r.listen) {
+      setRunStatus('idle')
+      return
+    }
+    const denom = cfg.current.mode === 'wait' ? r.correct + r.wrong : r.total + r.wrong
+    const res: PlayResult = { accuracy: denom ? r.correct / denom : 0, correct: r.correct, wrong: r.wrong, missed: r.missed }
+    setResult(res)
+    setRunStatus('done')
+    if (res.accuracy >= 0.8) successSound()
+    if (cfg.current.loopOn) {
+      r.timer = window.setTimeout(() => start(), 1500)
+    } else {
+      onFinish?.(res)
+    }
+  }
+
+  // ----- Mode attente -----
+  const enterStep = (i: number) => {
+    const r = run.current
+    r.i = i
+    moveCursorTo(i)
+    const step = stepsRef.current[i]
+    r.pending = new Set(step.notes.filter(isUser).map((n) => n.midi))
+    const dur = stepDur(i)
+    if (cfg.current.autoOther) for (const n of step.notes) if (!isUser(n)) playNote(n.midi, dur, 0, 0.4)
+    updateHints()
+    if (r.pending.size === 0) r.timer = window.setTimeout(advance, Math.max(150, dur * 1000))
+  }
+  const advance = () => {
+    const r = run.current
+    if (r.status !== 'playing') return
+    if (r.i >= r.end) finish()
+    else enterStep(r.i + 1)
+  }
+
+  // ----- Mode tempo / écoute -----
+  const T = (i: number) => {
+    const r = run.current
+    return r.t0 + (stepsRef.current[i].time - stepsRef.current[r.start].time) * r.secPerWhole
+  }
+  const window_ = () => Math.min(0.35, Math.max(0.12, run.current.beatSec * 0.45))
+
+  const tick = () => {
+    const r = run.current
+    const now = audioNow()
+    const endTime = T(r.end) + stepDur(r.end)
+    if (cfg.current.metronome && !r.listen) {
+      while (r.nextClick < now + 0.15 && r.nextClick < endTime - 0.01) {
+        click(r.clickCount % r.beats === 0, r.nextClick)
+        r.clickCount++
+        r.nextClick += r.beatSec
+      }
+    }
+    if (r.status === 'countin' && now >= r.t0) setRunStatus('playing')
+    while (cursorIdx.current < r.end && now >= T(cursorIdx.current + 1) - 0.02) moveCursorTo(cursorIdx.current + 1)
+    while (r.autoIdx <= r.end && T(r.autoIdx) < now + 0.15) {
+      const step = stepsRef.current[r.autoIdx]
+      for (const n of step.notes) if (r.listen || (cfg.current.autoOther && !isUser(n))) playNote(n.midi, stepDur(r.autoIdx), T(r.autoIdx), 0.45)
+      r.autoIdx++
+    }
+    if (!r.listen) {
+      const w = window_()
+      while (r.missIdx <= r.end && now > T(r.missIdx) + w) {
+        const hit = r.hit.get(r.missIdx) ?? new Set()
+        for (const n of stepsRef.current[r.missIdx].notes.filter(isUser)) {
+          if (!hit.has(n.midi)) {
+            r.missed++
+            colorEl(n.el, BAD)
+          }
+        }
+        r.missIdx++
+      }
+      setTick((x) => x + 1)
+    }
+    if (now > endTime + 0.1) return finish()
+    r.raf = requestAnimationFrame(tick)
+  }
+
+  const startTimed = (listen: boolean) => {
+    const r = prepare()
+    r.listen = listen
+    const now = audioNow() + 0.1
+    const countIn = listen ? 0 : r.beats
+    r.t0 = now + countIn * r.beatSec
+    r.nextClick = now
+    r.clickCount = 0
+    r.autoIdx = r.start
+    r.missIdx = r.start
+    moveCursorTo(r.start)
+    setRunStatus(listen ? 'listening' : 'countin')
+    r.raf = requestAnimationFrame(tick)
+  }
+
+  function start() {
+    if (!stepsRef.current.length) return
+    if (cfg.current.mode === 'tempo') return startTimed(false)
+    const r = prepare()
+    r.listen = false
+    setRunStatus('playing')
+    enterStep(r.start)
+  }
+
+  // ---------- Entrée piano ----------
+  useNoteInput((e) => {
+    if (e.type !== 'on') return
+    const r = run.current
+    if (r.listen) return
+    if (r.status === 'playing' && cfg.current.mode === 'wait') {
+      const step = stepsRef.current[r.i]
+      if (r.pending.has(e.midi)) {
+        r.pending.delete(e.midi)
+        r.correct++
+        recordNote(null, true)
+        step.notes.filter((n) => n.midi === e.midi && isUser(n)).forEach((n) => colorEl(n.el, GOOD))
+        if (r.pending.size === 0) advance()
+        else updateHints()
+      } else if (!step.notes.some((n) => n.midi === e.midi)) {
+        r.wrong++
+        recordNote(null, false)
+        flashBad(e.midi)
+      }
+      setTick((x) => x + 1)
+    } else if ((r.status === 'playing' || r.status === 'countin') && cfg.current.mode === 'tempo') {
+      const now = audioNow()
+      const w = window_()
+      for (let j = Math.max(r.start, r.missIdx); j <= r.end && T(j) <= now + w; j++) {
+        if (Math.abs(now - T(j)) > w) continue
+        const hit = r.hit.get(j) ?? new Set<number>()
+        const target = stepsRef.current[j].notes.find((n) => isUser(n) && n.midi === e.midi && !hit.has(n.midi))
+        if (target) {
+          hit.add(e.midi)
+          r.hit.set(j, hit)
+          r.correct++
+          recordNote(null, true)
+          stepsRef.current[j].notes.filter((n) => n.midi === e.midi).forEach((n) => colorEl(n.el, GOOD))
+          return
+        }
+      }
+      r.wrong++
+      recordNote(null, false)
+      flashBad(e.midi)
+    }
+  })
+
+  const running = status === 'playing' || status === 'countin' || status === 'listening'
+  const r = run.current
+  const effectiveTempo = Math.round(baseTempo * (tempoPct / 100))
+
+  return (
+    <div className="player">
+      <div className="player-toolbar">
+        <div className="group">
+          {!running ? (
+            <button className="btn primary" onClick={start} disabled={status === 'loading' || status === 'error'}>
+              ▶ {status === 'done' ? 'Rejouer' : 'Jouer'}
+            </button>
+          ) : (
+            <button className="btn" onClick={() => { stop(); resetColors() }}>
+              ■ Arrêter
+            </button>
+          )}
+          <button className="btn" onClick={() => startTimed(true)} disabled={running || status === 'loading'}>
+            🔊 Écouter
+          </button>
+        </div>
+        {!lockMode && (
+          <div className="group seg" role="radiogroup" aria-label="Mode">
+            <button className={mode === 'wait' ? 'on' : ''} onClick={() => setMode('wait')} disabled={running}>Attente</button>
+            <button className={mode === 'tempo' ? 'on' : ''} onClick={() => setMode('tempo')} disabled={running}>Tempo</button>
+          </div>
+        )}
+        <div className="group seg" role="radiogroup" aria-label="Mains">
+          <button className={hands === 'left' ? 'on' : ''} onClick={() => setHands('left')} disabled={running}>Main gauche</button>
+          <button className={hands === 'both' ? 'on' : ''} onClick={() => setHands('both')} disabled={running}>Deux mains</button>
+          <button className={hands === 'right' ? 'on' : ''} onClick={() => setHands('right')} disabled={running}>Main droite</button>
+        </div>
+        <label className="group tempo">
+          Tempo {effectiveTempo}
+          <input type="range" min={30} max={120} step={5} value={tempoPct} onChange={(e) => setTempoPct(Number(e.target.value))} disabled={running} />
+          {tempoPct}%
+        </label>
+      </div>
+      <div className="player-toolbar small">
+        <label><input type="checkbox" checked={showNames} onChange={(e) => setShowNames(e.target.checked)} /> Noms des notes</label>
+        <label><input type="checkbox" checked={showHints} onChange={(e) => { setShowHints(e.target.checked); if (!e.target.checked) setMarks({}) }} /> Touches à jouer</label>
+        <label><input type="checkbox" checked={fingerings} onChange={(e) => setFingerings(e.target.checked)} disabled={running} /> Doigtés</label>
+        <label><input type="checkbox" checked={metronome} onChange={(e) => setMetronome(e.target.checked)} /> Métronome</label>
+        <label><input type="checkbox" checked={autoOther} onChange={(e) => setAutoOther(e.target.checked)} /> L’appli joue l’autre main</label>
+        <label>
+          <input type="checkbox" checked={loopOn} onChange={(e) => setLoopOn(e.target.checked)} disabled={running} /> Boucle mesures
+          <input type="number" min={1} max={measureCount} value={loopFrom} onChange={(e) => setLoopFrom(Number(e.target.value))} disabled={running || !loopOn} />
+          à
+          <input type="number" min={loopFrom} max={measureCount} value={loopTo} onChange={(e) => setLoopTo(Number(e.target.value))} disabled={running || !loopOn} />
+        </label>
+      </div>
+
+      <div className={`score ${showNames ? 'with-names' : ''}`} ref={scoreRef} />
+      {status === 'loading' && <p className="muted">Chargement de la partition…</p>}
+      {status === 'error' && <p className="error">Impossible de lire cette partition : {error}</p>}
+
+      <div className="player-status">
+        {status === 'countin' && <span className="pill">Prépare-toi… 1, 2, 3, 4</span>}
+        {(status === 'playing' || status === 'countin') && (
+          <span className="pill">
+            ✅ {r.correct} &nbsp; ❌ {r.wrong}
+            {mode === 'tempo' && <> &nbsp; ⏭ {r.missed} ratées</>}
+          </span>
+        )}
+        {status === 'playing' && mode === 'wait' && <span className="muted">Joue la note sous le curseur, la partition t’attend.</span>}
+        {status === 'done' && result && (
+          <div className="result">
+            <Stars n={starsFor(result.accuracy)} />
+            <strong>{Math.round(result.accuracy * 100)} % de précision</strong>
+            <span className="muted">
+              {result.correct} justes · {result.wrong} fausses{mode === 'tempo' ? ` · ${result.missed} ratées` : ''}
+              {loopOn ? ' — on recommence…' : ''}
+            </span>
+          </div>
+        )}
+      </div>
+
+      <Piano from={range[0]} to={range[1]} marks={marks} />
+    </div>
+  )
+}

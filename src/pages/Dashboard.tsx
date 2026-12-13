@@ -1,0 +1,104 @@
+import { CURRICULUM } from '../data/curriculum'
+import { go } from '../router'
+import { SessionStarter } from '../components/Session'
+import { level, nextLesson, sessionsInWeek, useStore, weekStart, weekStreak } from '../store'
+import { useMidiStatus } from '../music/input'
+
+const DAYS = ['L', 'M', 'M', 'J', 'V', 'S', 'D']
+
+export function Dashboard() {
+  const s = useStore()
+  const midi = useMidiStatus()
+  const ws = weekStart(Date.now())
+  const week = sessionsInWeek(s, ws)
+  const goal = s.settings.weeklyGoal
+  const streak = weekStreak(s)
+  const lvl = level(s.xp)
+  const next = nextLesson(s)
+  const unit = next && CURRICULUM.find((u) => u.lessons.some((l) => l.id === next.id))
+  const daysDone = DAYS.map((_, i) => week.some((x) => new Date(x.start).getDay() === (i + 1) % 7))
+  const pct = Math.min(1, week.length / goal)
+  const weekMinutes = Math.round(week.reduce((a, x) => a + (x.end - x.start), 0) / 60_000)
+
+  return (
+    <div className="page dashboard">
+      <h1>Bonjour 👋</h1>
+      {!midi.supported ? (
+        <p className="banner warn">Ce navigateur ne gère pas le MIDI. Utilise Chrome ou Edge sur ordinateur pour brancher ton piano.</p>
+      ) : midi.devices.length === 0 ? (
+        <p className="banner">🎹 Branche ton piano en USB (ou MIDI Bluetooth) : il sera détecté automatiquement. En attendant, tu peux jouer à la souris ou avec le clavier de l’ordinateur.</p>
+      ) : (
+        <p className="banner ok">🎹 Piano connecté : {midi.devices.join(', ')}</p>
+      )}
+
+      <div className="grid">
+        <section className="card span2">
+          {s.activeSession ? (
+            <>
+              <h2>Session en cours</h2>
+              <p>Tu as prévu {Math.round(s.activeSession.plannedMs / 60_000)} min. Que veux-tu faire ?</p>
+              <div className="actions">
+                {next && <button className="btn primary" onClick={() => go(`/lecon/${next.id}`)}>Continuer le parcours</button>}
+                <button className="btn" onClick={() => go('/entrainement/adaptatif')}>Entraînement de lecture</button>
+                <button className="btn" onClick={() => go('/bibliotheque')}>Jouer un morceau</button>
+              </div>
+            </>
+          ) : (
+            <>
+              <h2>Nouvelle session</h2>
+              <SessionStarter />
+            </>
+          )}
+        </section>
+
+        <section className="card">
+          <h2>Objectif de la semaine</h2>
+          <div className="goal">
+            <div className="ring" style={{ ['--p' as string]: `${pct * 360}deg` }}>
+              <span>
+                {week.length}/{goal}
+              </span>
+            </div>
+            <div>
+              <div className="days">
+                {DAYS.map((d, i) => (
+                  <span key={i} className={daysDone[i] ? 'day on' : 'day'}>{d}</span>
+                ))}
+              </div>
+              <p className="muted small">
+                {weekMinutes} min cette semaine
+                <br />
+                {streak > 0 ? `🔥 ${streak} semaine${streak > 1 ? 's' : ''} d’objectif atteint` : week.length >= goal ? '🎉 Objectif atteint !' : `Encore ${goal - week.length} session${goal - week.length > 1 ? 's' : ''}`}
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section className="card">
+          <h2>Niveau {lvl.lvl}</h2>
+          <div className="bar"><span style={{ width: `${lvl.progress * 100}%` }} /></div>
+          <p className="muted small">{lvl.rest} / {lvl.need} XP — chaque note juste rapporte 1 XP, chaque étoile 10 XP.</p>
+        </section>
+
+        {next && unit && (
+          <section className="card span2 next-lesson" onClick={() => go(`/lecon/${next.id}`)} role="button" tabIndex={0}>
+            <span className="emoji">{unit.emoji}</span>
+            <div>
+              <p className="muted small">Prochaine leçon · {unit.title}</p>
+              <h2>{next.title}</h2>
+            </div>
+            <span className="go">→</span>
+          </section>
+        )}
+
+        <section className="card span2">
+          <h2>Entraînement rapide</h2>
+          <div className="actions">
+            <button className="btn" onClick={() => go('/entrainement/adaptatif')}>🎯 Lecture adaptée à ton niveau</button>
+            <button className="btn" onClick={() => go('/entrainement/defi')}>⏱ Défi 60 secondes</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,299 @@
+// État de l'application (progression, sessions, réglages), sauvegardé dans le navigateur.
+// Toute la persistance passe par ce module ; la synchro distante (src/cloud) s'y branche via onLocalChange/replaceState.
+import { useSyncExternalStore } from 'react'
+import { get as idbGet, set as idbSet, del as idbDel } from 'idb-keyval'
+import { deleteRemoteScore, downloadScore, uploadScore } from './cloud/scores'
+import { ALL_LESSONS } from './data/curriculum'
+import type { Notation } from './music/notes'
+
+export interface SessionRecord {
+  start: number
+  end: number
+  plannedMin: number
+  notesCorrect: number
+  notesWrong: number
+  exercises: number
+}
+export interface ActiveSession {
+  start: number
+  plannedMs: number
+  notesCorrect: number
+  notesWrong: number
+  exercises: number
+  endPromptShown: boolean
+}
+export interface NoteStat {
+  seen: number
+  correct: number
+  avgMs: number
+}
+export interface ImportedScore {
+  id: string
+  title: string
+  addedAt: number
+}
+
+export interface State {
+  version: 1
+  settings: {
+    weeklyGoal: number
+    notation: Notation
+    keyboardLabels: boolean
+    defaultSessionMin: number
+  }
+  xp: number
+  sessions: SessionRecord[]
+  activeSession: ActiveSession | null
+  lessons: Record<string, { stars: number; best: number; completedAt: number }>
+  pieces: Record<string, { stars: number; best: number; plays: number }>
+  noteStats: Record<string, NoteStat>
+  imported: ImportedScore[]
+  /** Partitions supprimées (pour que la synchro ne les fasse pas revenir). */
+  deletedScores?: string[]
+  /** Horodatage de la dernière modification locale (sert à la synchro). */
+  updatedAt: number
+}
+
+const KEY = 'musique-learning:v1'
+const initial: State = {
+  version: 1,
+  settings: { weeklyGoal: 4, notation: 'fr', keyboardLabels: true, defaultSessionMin: 15 },
+  xp: 0,
+  sessions: [],
+  activeSession: null,
+  lessons: {},
+  pieces: {},
+  noteStats: {},
+  imported: [],
+  updatedAt: 0,
+}
+
+function load(): State {
+  try {
+    const raw = localStorage.getItem(KEY)
+    if (raw) {
+      const s = JSON.parse(raw) as State
+      return { ...initial, ...s, settings: { ...initial.settings, ...s.settings } }
+    }
+  } catch {
+    /* stockage indisponible : on repart de zéro */
+  }
+  return initial
+}
+
+let state = load()
+const listeners = new Set<() => void>()
+const localChangeListeners = new Set<() => void>()
+
+export function getState() {
+  return state
+}
+function commit(next: State) {
+  state = next
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state))
+  } catch {
+    /* ignore */
+  }
+  listeners.forEach((l) => l())
+}
+export function mutate(fn: (draft: State) => void) {
+  const draft = structuredClone(state)
+  fn(draft)
+  draft.updatedAt = Date.now()
+  commit(draft)
+  localChangeListeners.forEach((l) => l())
+}
+/** Remplace l'état sans le signaler comme modification locale (utilisé par la synchro). */
+export function replaceState(next: State) {
+  commit({ ...initial, ...next, settings: { ...initial.settings, ...next.settings } })
+}
+/** Abonnement aux modifications faites sur cet appareil. */
+export function onLocalChange(fn: () => void) {
+  localChangeListeners.add(fn)
+  return () => localChangeListeners.delete(fn)
+}
+export function useStore(): State {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l)
+      return () => listeners.delete(l)
+    },
+    () => state,
+  )
+}
+
+// ---------- Sessions ----------
+export function startSession(minutes: number) {
+  mutate((s) => {
+    s.activeSession = { start: Date.now(), plannedMs: minutes * 60_000, notesCorrect: 0, notesWrong: 0, exercises: 0, endPromptShown: false }
+    s.settings.defaultSessionMin = minutes
+  })
+}
+export function extendSession(minutes: number) {
+  mutate((s) => {
+    if (!s.activeSession) return
+    const elapsed = Date.now() - s.activeSession.start
+    s.activeSession.plannedMs = Math.max(s.activeSession.plannedMs, elapsed) + minutes * 60_000
+    s.activeSession.endPromptShown = false
+  })
+}
+export function markEndPromptShown() {
+  mutate((s) => {
+    if (s.activeSession) s.activeSession.endPromptShown = true
+  })
+}
+export function endSession() {
+  mutate((s) => {
+    const a = s.activeSession
+    if (!a) return
+    s.sessions.push({
+      start: a.start,
+      end: Date.now(),
+      plannedMin: Math.round(a.plannedMs / 60_000),
+      notesCorrect: a.notesCorrect,
+      notesWrong: a.notesWrong,
+      exercises: a.exercises,
+    })
+    s.activeSession = null
+  })
+}
+
+// ---------- Résultats ----------
+export function recordNote(note: string | null, correct: boolean, ms?: number) {
+  mutate((s) => {
+    if (correct) s.xp += 1
+    if (s.activeSession) {
+      if (correct) s.activeSession.notesCorrect++
+      else s.activeSession.notesWrong++
+    }
+    if (note) {
+      const st = (s.noteStats[note] ??= { seen: 0, correct: 0, avgMs: 0 })
+      st.seen++
+      if (correct) {
+        st.correct++
+        if (ms !== undefined) st.avgMs = st.avgMs ? st.avgMs * 0.7 + ms * 0.3 : ms
+      }
+    }
+  })
+}
+
+export function starsFor(accuracy: number): number {
+  return accuracy >= 0.95 ? 3 : accuracy >= 0.8 ? 2 : accuracy >= 0.5 ? 1 : 0
+}
+
+export function recordExercise(opts: { pieceId?: string; accuracy: number }) {
+  mutate((s) => {
+    if (s.activeSession) s.activeSession.exercises++
+    if (opts.pieceId) {
+      const p = (s.pieces[opts.pieceId] ??= { stars: 0, best: 0, plays: 0 })
+      p.plays++
+      p.best = Math.max(p.best, opts.accuracy)
+      p.stars = Math.max(p.stars, starsFor(opts.accuracy))
+    }
+  })
+}
+
+export function recordLesson(id: string, accuracy: number) {
+  mutate((s) => {
+    const stars = starsFor(accuracy)
+    const prev = s.lessons[id]
+    s.xp += stars * 10
+    s.lessons[id] = {
+      stars: Math.max(prev?.stars ?? 0, stars),
+      best: Math.max(prev?.best ?? 0, accuracy),
+      completedAt: Date.now(),
+    }
+  })
+}
+
+export function updateSettings(patch: Partial<State['settings']>) {
+  mutate((s) => {
+    s.settings = { ...s.settings, ...patch }
+  })
+}
+
+// ---------- Dérivés ----------
+/** Une leçon est débloquée si la précédente a au moins une étoile. */
+export function isLessonUnlocked(s: State, lessonId: string): boolean {
+  const idx = ALL_LESSONS.findIndex((l) => l.id === lessonId)
+  if (idx <= 0) return true
+  return (s.lessons[ALL_LESSONS[idx - 1].id]?.stars ?? 0) >= 1
+}
+export function nextLesson(s: State) {
+  return ALL_LESSONS.find((l) => isLessonUnlocked(s, l.id) && !(s.lessons[l.id]?.stars >= 1)) ?? null
+}
+
+export function weekStart(t: number): number {
+  const d = new Date(t)
+  const day = (d.getDay() + 6) % 7 // lundi = 0
+  d.setHours(0, 0, 0, 0)
+  d.setDate(d.getDate() - day)
+  return d.getTime()
+}
+const WEEK = 7 * 24 * 3600_000
+export function sessionsInWeek(s: State, start: number): SessionRecord[] {
+  return s.sessions.filter((x) => x.start >= start && x.start < start + WEEK)
+}
+/** Nombre de semaines consécutives (en remontant depuis la semaine dernière, + celle-ci si atteinte) où l'objectif est atteint. */
+export function weekStreak(s: State): number {
+  const goal = s.settings.weeklyGoal
+  let ws = weekStart(Date.now())
+  let streak = sessionsInWeek(s, ws).length >= goal ? 1 : 0
+  ws -= WEEK
+  while (sessionsInWeek(s, ws).length >= goal) {
+    streak++
+    ws -= WEEK
+  }
+  return streak
+}
+export function level(xp: number) {
+  // Niveaux de plus en plus longs : 100, 150, 200, …
+  let lvl = 1
+  let need = 100
+  let rest = xp
+  while (rest >= need) {
+    rest -= need
+    lvl++
+    need += 50
+  }
+  return { lvl, progress: rest / need, rest, need }
+}
+
+/** Notes de lecture débloquées par le parcours (pour l'entraînement personnalisé). */
+export function unlockedReadingPool(s: State): string[] {
+  const pool = new Set<string>()
+  for (const l of ALL_LESSONS) {
+    if (!isLessonUnlocked(s, l.id)) break
+    for (const ex of l.exercises) if (ex.kind === 'reading') ex.pool.forEach((n) => pool.add(n))
+  }
+  return pool.size ? [...pool] : ['C4', 'D4', 'E4']
+}
+
+// ---------- Partitions importées ----------
+// Copie locale dans IndexedDB ; si on est connecté, copie aussi dans l'espace privé du compte.
+export async function importScore(title: string, content: string) {
+  const id = `imp-${Date.now().toString(36)}`
+  await idbSet(id, content)
+  mutate((s) => {
+    s.imported.push({ id, title, addedAt: Date.now() })
+  })
+  void uploadScore(id, content)
+  return id
+}
+export async function loadImportedScore(id: string): Promise<string | undefined> {
+  const local = await idbGet<string>(id)
+  if (local !== undefined) return local
+  const remote = await downloadScore(id)
+  if (remote !== undefined) await idbSet(id, remote)
+  return remote
+}
+export async function deleteImportedScore(id: string) {
+  await idbDel(id)
+  mutate((s) => {
+    s.imported = s.imported.filter((x) => x.id !== id)
+    s.deletedScores = [...(s.deletedScores ?? []), id]
+  })
+  void deleteRemoteScore(id)
+}
+export const hasLocalScore = async (id: string) => (await idbGet<string>(id)) !== undefined

@@ -1,0 +1,100 @@
+import { useState } from 'react'
+import { go } from '../router'
+import { recordExercise, starsFor, unlockedReadingPool, useStore } from '../store'
+import { NoteReading } from '../components/NoteReading'
+import { KeyFinder } from '../components/KeyFinder'
+import { Stars } from '../components/Stars'
+import { noteLabel, type Letter } from '../music/notes'
+
+const RANGES: { id: string; label: string; notes: string[] }[] = [
+  { id: 'sol-1', label: 'Clé de sol : Do4 → Do5', notes: ['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5'] },
+  { id: 'sol-2', label: 'Clé de sol étendue : La3 → Sol5', notes: ['A3', 'B3', 'C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5', 'D5', 'E5', 'F5', 'G5'] },
+  { id: 'fa-1', label: 'Clé de fa : Do3 → Do4', notes: ['C3', 'D3', 'E3', 'F3', 'G3', 'A3', 'B3'] },
+  { id: 'fa-2', label: 'Clé de fa étendue : Mi2 → Do4', notes: ['E2', 'F2', 'G2', 'A2', 'B2', 'C3', 'D3', 'E3', 'F3', 'G3', 'A3', 'B3'] },
+]
+
+export function PracticePage({ sub }: { sub?: string }) {
+  const s = useStore()
+  const [result, setResult] = useState<{ acc: number; correct: number; total: number } | null>(null)
+  const [run, setRun] = useState(0)
+
+  const finish = (acc: number, d?: { correct: number; total: number }) => {
+    recordExercise({ accuracy: acc })
+    setResult({ acc, correct: d?.correct ?? 0, total: d?.total ?? 0 })
+  }
+  const again = () => {
+    setResult(null)
+    setRun((r) => r + 1)
+  }
+
+  const body = () => {
+    if (result)
+      return (
+        <div className="card result-card">
+          <Stars n={starsFor(result.acc)} />
+          <p>
+            <strong>{Math.round(result.acc * 100)} %</strong> du premier coup
+            {sub === 'defi' && <> · <strong>{result.correct}</strong> notes en 60 secondes</>}
+          </p>
+          <div className="actions">
+            <button className="btn primary" onClick={again}>Encore !</button>
+            <button className="btn" onClick={() => go('/entrainement')}>Autre exercice</button>
+          </div>
+        </div>
+      )
+    const pool = unlockedReadingPool(s)
+    if (sub === 'adaptatif') return <NoteReading key={run} pool={pool} rounds={20} onFinish={finish} />
+    if (sub === 'defi') return <NoteReading key={run} pool={pool} durationSec={60} onFinish={finish} />
+    if (sub === 'touches') return <KeyFinder key={run} targets={['C', 'D', 'E', 'F', 'G', 'A', 'B'] as Letter[]} rounds={20} onFinish={(a) => finish(a)} />
+    const range = RANGES.find((r) => r.id === sub)
+    if (range) return <NoteReading key={run} pool={range.notes} rounds={20} onFinish={finish} />
+    return null
+  }
+
+  if (sub) {
+    const title = sub === 'adaptatif' ? 'Lecture adaptée à ton niveau' : sub === 'defi' ? 'Défi 60 secondes' : sub === 'touches' ? 'Trouver les touches' : RANGES.find((r) => r.id === sub)?.label
+    return (
+      <div className="page">
+        <p className="crumbs"><a href="#/entrainement">← Entraînement</a></p>
+        <h1>{title}</h1>
+        {body()}
+      </div>
+    )
+  }
+
+  const pool = unlockedReadingPool(s)
+  const weak = Object.entries(s.noteStats)
+    .filter(([, st]) => st.seen >= 3)
+    .map(([n, st]) => ({ n, rate: st.correct / st.seen }))
+    .sort((a, b) => a.rate - b.rate)
+    .slice(0, 3)
+
+  return (
+    <div className="page">
+      <h1>Entraînement</h1>
+      <div className="grid">
+        <button className="card tile" onClick={() => go('/entrainement/adaptatif')}>
+          <h2>🎯 Lecture adaptée</h2>
+          <p className="muted">20 notes parmi celles que tu as apprises ({pool.map((n) => noteLabel(n, s.settings.notation)).join(', ')}). Celles que tu rates reviennent plus souvent.</p>
+          {weak.length > 0 && <p className="small">À travailler : {weak.map((w) => `${noteLabel(w.n, s.settings.notation, true)} (${Math.round(w.rate * 100)} %)`).join(', ')}</p>}
+        </button>
+        <button className="card tile" onClick={() => go('/entrainement/defi')}>
+          <h2>⏱ Défi 60 secondes</h2>
+          <p className="muted">Combien de notes arriveras-tu à lire en une minute ?</p>
+        </button>
+        <button className="card tile" onClick={() => go('/entrainement/touches')}>
+          <h2>🎹 Trouver les touches</h2>
+          <p className="muted">Repérer les 7 notes sur le clavier, sans partition.</p>
+        </button>
+      </div>
+      <h2>Lecture libre</h2>
+      <div className="grid">
+        {RANGES.map((r) => (
+          <button key={r.id} className="card tile" onClick={() => go(`/entrainement/${r.id}`)}>
+            <h3>{r.label}</h3>
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}

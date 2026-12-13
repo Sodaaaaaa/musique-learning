@@ -1,0 +1,33 @@
+// Affiche une seule note sur une portée (exercices de lecture).
+import { useEffect, useRef } from 'react'
+import { OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
+import { singleNoteXml } from '../music/musicxml'
+
+export function StaffNote({ note, state }: { note: string; state?: 'good' | 'bad' | null }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const osmd = useRef<OpenSheetMusicDisplay | null>(null)
+
+  useEffect(() => {
+    if (!osmd.current) {
+      osmd.current = new OpenSheetMusicDisplay(ref.current!, {
+        autoResize: false,
+        backend: 'svg',
+        drawTitle: false,
+        drawPartNames: false,
+        drawMeasureNumbers: false,
+        drawingParameters: 'compacttight',
+      })
+      osmd.current.Zoom = 1.8
+    }
+    const clef = Number(note.slice(-1)) >= 4 ? 'G' : 'F'
+    let cancelled = false
+    osmd.current.load(singleNoteXml(note, clef)).then(() => {
+      if (!cancelled) osmd.current!.render()
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [note])
+
+  return <div className={`staff-note ${state ?? ''}`} ref={ref} />
+}

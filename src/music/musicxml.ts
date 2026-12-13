@@ -1,0 +1,113 @@
+// Génère du MusicXML à partir d'une notation texte compacte, pour écrire facilement
+// les morceaux et exercices du parcours.
+//
+// Une main = des mesures séparées par "|", des notes séparées par des espaces.
+// Note : <hauteur>[+<hauteur>...]<durée>[.][:doigté[,doigté]]
+//   hauteur : C4, F#4, Bb3 ; "r" = silence
+//   durée   : w (ronde), h (blanche), q (noire), e (croche) ; "." = pointée
+//   ex. "C4q:1 D4q:2 E4h:3 | C4+E4+G4w | rh"
+
+export interface PieceDef {
+  id: string
+  title: string
+  composer?: string
+  level: number
+  tempo: number
+  beats?: number // temps par mesure (4 par défaut, à la noire)
+  rh: string
+  lh?: string
+  description?: string
+}
+
+const DIV = 4 // divisions par noire
+const DUR: Record<string, [number, string]> = {
+  w: [16, 'whole'],
+  h: [8, 'half'],
+  q: [4, 'quarter'],
+  e: [2, 'eighth'],
+}
+const TOKEN = /^((?:[A-G][#b]?\d)(?:\+[A-G][#b]?\d)*|r)([whqe])(\.?)(?::([\d,]+))?$/
+
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;')
+
+function pitchXml(p: string): string {
+  const m = /^([A-G])([#b]?)(\d)$/.exec(p)!
+  const alter = m[2] === '#' ? '<alter>1</alter>' : m[2] === 'b' ? '<alter>-1</alter>' : ''
+  return `<pitch><step>${m[1]}</step>${alter}<octave>${m[3]}</octave></pitch>`
+}
+function accidentalXml(p: string): string {
+  if (p.includes('#')) return '<accidental>sharp</accidental>'
+  if (/^[A-G]b/.test(p)) return '<accidental>flat</accidental>'
+  return ''
+}
+
+/** Convertit une mesure d'une main en XML ; renvoie aussi sa durée totale. */
+function measureXml(src: string, staff: number, voice: number, beats: number): { xml: string; duration: number } {
+  const tokens = src.trim().split(/\s+/).filter(Boolean)
+  let xml = ''
+  let duration = 0
+  for (const tok of tokens) {
+    const m = TOKEN.exec(tok)
+    if (!m) throw new Error(`Note mal écrite : "${tok}"`)
+    const [, pitches, durKey, dot, fingers] = m
+    const [base, type] = DUR[durKey]
+    const d = dot ? base * 1.5 : base
+    duration += d
+    const dotXml = dot ? '<dot/>' : ''
+    if (pitches === 'r') {
+      const whole = d === beats * DIV && tokens.length === 1
+      xml += `<note><rest${whole ? ' measure="yes"' : ''}/><duration>${d}</duration><voice>${voice}</voice>${whole ? '' : `<type>${type}</type>${dotXml}`}<staff>${staff}</staff></note>`
+      continue
+    }
+    const fingerList = fingers ? fingers.split(',') : []
+    pitches.split('+').forEach((p, i) => {
+      const finger = fingerList[i] ? `<notations><technical><fingering>${fingerList[i]}</fingering></technical></notations>` : ''
+      xml += `<note>${i > 0 ? '<chord/>' : ''}${pitchXml(p)}<duration>${d}</duration><voice>${voice}</voice><type>${type}</type>${dotXml}${accidentalXml(p)}<staff>${staff}</staff>${finger}</note>`
+    })
+  }
+  return { xml, duration }
+}
+
+function wrap(title: string, composer: string | undefined, measures: string): string {
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="3.1">
+<work><work-title>${esc(title)}</work-title></work>
+${composer ? `<identification><creator type="composer">${esc(composer)}</creator></identification>` : ''}
+<part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+<part id="P1">${measures}</part>
+</score-partwise>`
+}
+
+export function pieceToMusicXml(p: PieceDef): string {
+  const beats = p.beats ?? 4
+  const rh = p.rh.split('|')
+  const lh = p.lh ? p.lh.split('|') : null
+  if (lh && lh.length !== rh.length) throw new Error(`${p.id} : nombre de mesures différent entre les mains`)
+  const staves = lh ? 2 : 1
+  let measures = ''
+  rh.forEach((src, i) => {
+    let xml = `<measure number="${i + 1}">`
+    if (i === 0) {
+      xml += `<attributes><divisions>${DIV}</divisions><key><fifths>0</fifths></key><time><beats>${beats}</beats><beat-type>4</beat-type></time>`
+      xml += staves === 2 ? `<staves>2</staves><clef number="1"><sign>G</sign><line>2</line></clef><clef number="2"><sign>F</sign><line>4</line></clef>` : `<clef><sign>G</sign><line>2</line></clef>`
+      xml += `</attributes><direction placement="above"><direction-type><words> </words></direction-type><sound tempo="${p.tempo}"/></direction>`
+    }
+    const right = measureXml(src, 1, 1, beats)
+    xml += right.xml
+    if (lh) {
+      xml += `<backup><duration>${right.duration}</duration></backup>`
+      xml += measureXml(lh[i], 2, 5, beats).xml
+    }
+    if (i === rh.length - 1) xml += `<barline location="right"><bar-style>light-heavy</bar-style></barline>`
+    measures += xml + '</measure>'
+  })
+  return wrap(p.title, p.composer, measures)
+}
+
+/** Une seule note (ronde) sur une portée, pour les exercices de lecture. */
+export function singleNoteXml(note: string, clef: 'G' | 'F'): string {
+  const clefXml = clef === 'G' ? '<sign>G</sign><line>2</line>' : '<sign>F</sign><line>4</line>'
+  const measure = `<measure number="1"><attributes><divisions>${DIV}</divisions><key><fifths>0</fifths></key><time print-object="no"><beats>4</beats><beat-type>4</beat-type></time><clef>${clefXml}</clef></attributes>
+<note>${pitchXml(note)}<duration>16</duration><voice>1</voice><type>whole</type>${accidentalXml(note)}</note></measure>`
+  return wrap('', undefined, measure)
+}

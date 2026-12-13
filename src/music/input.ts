@@ -1,0 +1,139 @@
+// Bus d'entrée unique : piano MIDI, clavier virtuel à l'écran et clavier d'ordinateur
+// émettent tous les mêmes événements "note jouée / relâchée".
+import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { playNote } from './audio'
+
+export type InputSource = 'midi' | 'virtual' | 'keyboard'
+export interface NoteEvent {
+  type: 'on' | 'off'
+  midi: number
+  velocity: number
+  source: InputSource
+}
+
+const subscribers = new Set<(e: NoteEvent) => void>()
+const pressed = new Set<number>()
+let pressedSnapshot: ReadonlySet<number> = new Set()
+const pressedListeners = new Set<() => void>()
+
+export function emitNote(e: NoteEvent) {
+  if (e.type === 'on') {
+    pressed.add(e.midi)
+    // Le piano MIDI produit son propre son ; on ne sonorise que les claviers "virtuels".
+    if (e.source !== 'midi') playNote(e.midi, 0.6, 0, e.velocity)
+  } else {
+    pressed.delete(e.midi)
+  }
+  pressedSnapshot = new Set(pressed)
+  pressedListeners.forEach((l) => l())
+  subscribers.forEach((s) => s(e))
+}
+
+export function onNote(fn: (e: NoteEvent) => void): () => void {
+  subscribers.add(fn)
+  return () => subscribers.delete(fn)
+}
+
+/** Abonnement React aux notes ; le callback le plus récent est toujours utilisé. */
+export function useNoteInput(fn: (e: NoteEvent) => void) {
+  const ref = useRef(fn)
+  ref.current = fn
+  useEffect(() => onNote((e) => ref.current(e)), [])
+}
+
+export function usePressedNotes(): ReadonlySet<number> {
+  return useSyncExternalStore(
+    (l) => {
+      pressedListeners.add(l)
+      return () => pressedListeners.delete(l)
+    },
+    () => pressedSnapshot,
+  )
+}
+
+// ---------- MIDI ----------
+export interface MidiStatus {
+  supported: boolean
+  devices: string[]
+  error?: string
+}
+let midiStatus: MidiStatus = { supported: typeof navigator !== 'undefined' && 'requestMIDIAccess' in navigator, devices: [] }
+const midiListeners = new Set<() => void>()
+const setMidiStatus = (s: MidiStatus) => {
+  midiStatus = s
+  midiListeners.forEach((l) => l())
+}
+
+export function useMidiStatus(): MidiStatus {
+  return useSyncExternalStore(
+    (l) => {
+      midiListeners.add(l)
+      return () => midiListeners.delete(l)
+    },
+    () => midiStatus,
+  )
+}
+
+let midiStarted = false
+export async function initMidi() {
+  if (midiStarted || !midiStatus.supported) return
+  midiStarted = true
+  try {
+    const access = await navigator.requestMIDIAccess()
+    const handle = (msg: MIDIMessageEvent) => {
+      const data = msg.data
+      if (!data || data.length < 3) return
+      const cmd = data[0] & 0xf0
+      const midi = data[1]
+      const vel = data[2]
+      if (cmd === 0x90 && vel > 0) emitNote({ type: 'on', midi, velocity: vel / 127, source: 'midi' })
+      else if (cmd === 0x80 || (cmd === 0x90 && vel === 0)) emitNote({ type: 'off', midi, velocity: 0, source: 'midi' })
+    }
+    const refresh = () => {
+      const devices: string[] = []
+      access.inputs.forEach((input) => {
+        input.onmidimessage = handle
+        if (input.state === 'connected') devices.push(input.name ?? 'Clavier MIDI')
+      })
+      setMidiStatus({ supported: true, devices })
+    }
+    access.onstatechange = refresh
+    refresh()
+  } catch (err) {
+    setMidiStatus({ supported: true, devices: [], error: String(err) })
+  }
+}
+
+// ---------- Clavier d'ordinateur ----------
+// Codes physiques (indépendants AZERTY/QWERTY). Rangée du milieu = touches blanches.
+const KEY_OFFSETS: Record<string, number> = {
+  KeyA: 0, KeyW: 1, KeyS: 2, KeyE: 3, KeyD: 4, KeyF: 5, KeyT: 6, KeyG: 7, KeyY: 8,
+  KeyH: 9, KeyU: 10, KeyJ: 11, KeyK: 12, KeyO: 13, KeyL: 14, KeyP: 15, Semicolon: 16,
+}
+let keyboardOctaveBase = 60
+let keyboardStarted = false
+export function initComputerKeyboard() {
+  if (keyboardStarted) return
+  keyboardStarted = true
+  const active = new Map<string, number>()
+  const isTyping = (e: KeyboardEvent) => {
+    const t = e.target as HTMLElement | null
+    return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)
+  }
+  window.addEventListener('keydown', (e) => {
+    if (e.repeat || isTyping(e) || e.ctrlKey || e.metaKey || e.altKey) return
+    if (e.code === 'ArrowLeft') keyboardOctaveBase = Math.max(36, keyboardOctaveBase - 12)
+    if (e.code === 'ArrowRight') keyboardOctaveBase = Math.min(84, keyboardOctaveBase + 12)
+    const off = KEY_OFFSETS[e.code]
+    if (off === undefined || active.has(e.code)) return
+    const midi = keyboardOctaveBase + off
+    active.set(e.code, midi)
+    emitNote({ type: 'on', midi, velocity: 0.6, source: 'keyboard' })
+  })
+  window.addEventListener('keyup', (e) => {
+    const midi = active.get(e.code)
+    if (midi === undefined) return
+    active.delete(e.code)
+    emitNote({ type: 'off', midi, velocity: 0, source: 'keyboard' })
+  })
+}
