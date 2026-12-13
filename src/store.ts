@@ -46,6 +46,8 @@ export interface State {
     notation: Notation
     keyboardLabels: boolean
     defaultSessionMin: number
+    /** Jouer dans l'appli le son des notes du piano MIDI (casque sur l'appareil). */
+    appSound: boolean
   }
   xp: number
   sessions: SessionRecord[]
@@ -63,7 +65,7 @@ export interface State {
 const KEY = 'musique-learning:v1'
 const initial: State = {
   version: 1,
-  settings: { weeklyGoal: 4, notation: 'fr', keyboardLabels: true, defaultSessionMin: 15 },
+  settings: { weeklyGoal: 4, notation: 'fr', keyboardLabels: true, defaultSessionMin: 15, appSound: false },
   xp: 0,
   sessions: [],
   activeSession: null,

@@ -1,7 +1,7 @@
 // Bus d'entrée unique : piano MIDI, clavier virtuel à l'écran et clavier d'ordinateur
 // émettent tous les mêmes événements "note jouée / relâchée".
 import { useEffect, useRef, useSyncExternalStore } from 'react'
-import { playNote } from './audio'
+import { noteOff, noteOn, releaseAll, setSustain } from './audio'
 
 export type InputSource = 'midi' | 'virtual' | 'keyboard'
 export interface NoteEvent {
@@ -16,13 +16,22 @@ const pressed = new Set<number>()
 let pressedSnapshot: ReadonlySet<number> = new Set()
 const pressedListeners = new Set<() => void>()
 
+// Le piano MIDI produit son propre son ; on ne le sonorise dans l'appli que si l'option est activée
+// (casque branché sur l'appareil). Les claviers « virtuels » sont toujours sonorisés.
+let midiThroughApp = false
+export function setMidiThroughApp(on: boolean) {
+  if (midiThroughApp && !on) releaseAll()
+  midiThroughApp = on
+}
+const audible = (e: NoteEvent) => e.source !== 'midi' || midiThroughApp
+
 export function emitNote(e: NoteEvent) {
   if (e.type === 'on') {
     pressed.add(e.midi)
-    // Le piano MIDI produit son propre son ; on ne sonorise que les claviers "virtuels".
-    if (e.source !== 'midi') playNote(e.midi, 0.6, 0, e.velocity)
+    if (audible(e)) noteOn(e.midi, e.velocity)
   } else {
     pressed.delete(e.midi)
+    if (audible(e)) noteOff(e.midi)
   }
   pressedSnapshot = new Set(pressed)
   pressedListeners.forEach((l) => l())
@@ -91,6 +100,11 @@ export async function initMidi() {
       const cmd = data[0] & 0xf0
       const midi = data[1]
       const vel = data[2]
+      // Pédale de sustain (contrôleur 64)
+      if (cmd === 0xb0 && midi === 64) {
+        if (midiThroughApp) setSustain(vel >= 64)
+        return
+      }
       if (cmd === 0x90 && vel > 0) emitNote({ type: 'on', midi, velocity: vel / 127, source: 'midi' })
       else if (cmd === 0x80 || (cmd === 0x90 && vel === 0)) emitNote({ type: 'off', midi, velocity: 0, source: 'midi' })
     }

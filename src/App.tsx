@@ -1,5 +1,7 @@
 import { useEffect } from 'react'
-import { initComputerKeyboard, initMidi, useMidiStatus } from './music/input'
+import { initComputerKeyboard, initMidi, setMidiThroughApp, useMidiStatus } from './music/input'
+import { loadPiano, unlockAudioOnGesture } from './music/audio'
+import { useStore } from './store'
 import { useRoute } from './router'
 import { initAuth } from './cloud/auth'
 import { AccountButton } from './components/Account'
@@ -25,9 +27,15 @@ const NAV = [
 export default function App() {
   const route = useRoute()
   const midi = useMidiStatus()
+  const appSound = useStore().settings.appSound
+  useEffect(() => {
+    setMidiThroughApp(appSound)
+    if (appSound) void loadPiano()
+  }, [appSound])
   useEffect(() => {
     void initMidi()
     initComputerKeyboard()
+    unlockAudioOnGesture()
     initAuth()
   }, [])
 
