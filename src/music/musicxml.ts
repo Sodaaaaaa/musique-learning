@@ -44,9 +44,17 @@ function accidentalXml(p: string): string {
 /** Convertit une mesure d'une main en XML ; renvoie aussi sa durée totale. */
 function measureXml(src: string, staff: number, voice: number, beats: number): { xml: string; duration: number } {
   const tokens = src.trim().split(/\s+/).filter(Boolean)
+  const noteCount = tokens.filter((t) => !t.startsWith('!')).length
   let xml = ''
   let duration = 0
   for (const tok of tokens) {
+    // Nuance : « !p », « !mf », « !f »… s'affiche sous/au-dessus de la note suivante.
+    if (tok.startsWith('!')) {
+      const dyn = tok.slice(1)
+      if (!/^(ppp|pp|p|mp|mf|f|ff|fff)$/.test(dyn)) throw new Error(`Nuance inconnue : "${tok}"`)
+      xml += `<direction placement="${staff === 1 ? 'below' : 'above'}"><direction-type><dynamics><${dyn}/></dynamics></direction-type><staff>${staff}</staff></direction>`
+      continue
+    }
     const m = TOKEN.exec(tok)
     if (!m) throw new Error(`Note mal écrite : "${tok}"`)
     const [, pitches, durKey, dot, fingers] = m
@@ -55,7 +63,7 @@ function measureXml(src: string, staff: number, voice: number, beats: number): {
     duration += d
     const dotXml = dot ? '<dot/>' : ''
     if (pitches === 'r') {
-      const whole = d === beats * DIV && tokens.length === 1
+      const whole = d === beats * DIV && noteCount === 1
       xml += `<note><rest${whole ? ' measure="yes"' : ''}/><duration>${d}</duration><voice>${voice}</voice>${whole ? '' : `<type>${type}</type>${dotXml}`}<staff>${staff}</staff></note>`
       continue
     }

@@ -18,7 +18,7 @@ function PlanExercise({ item, onDone }: { item: Extract<PlanItem, { kind: 'exerc
   const [attempt, setAttempt] = useState(0)
   const ex = item.ex
   const finish = (a: number, d?: { correct: number; total: number }) => {
-    recordExercise({ pieceId: ex.kind === 'piece' ? ex.pieceId : undefined, accuracy: a })
+    recordExercise({ pieceId: ex.kind === 'piece' ? ex.pieceId : undefined, accuracy: a, kind: ex.kind, challengeScore: ex.kind === 'reading' && ex.durationSec ? d?.correct : undefined })
     setAcc((prev) => Math.max(prev ?? 0, a))
     setDetails(d ?? null)
   }

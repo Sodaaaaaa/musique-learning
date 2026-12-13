@@ -56,6 +56,18 @@ export function mergeStates(a: State, b: State): State {
     noteStats,
     imported: [...imported.values()].sort((x, y) => x.addedAt - y.addedAt),
     deletedScores: deleted,
+    practiceDays: [...new Set([...(a.practiceDays ?? []), ...(b.practiceDays ?? [])])].sort().slice(-400),
+    badges: { ...b.badges, ...a.badges },
+    stats: {
+      notesCorrect: Math.max(a.stats?.notesCorrect ?? 0, b.stats?.notesCorrect ?? 0),
+      bestChallenge: Math.max(a.stats?.bestChallenge ?? 0, b.stats?.bestChallenge ?? 0),
+      exercisesByKind: Object.fromEntries(
+        [...new Set([...Object.keys(a.stats?.exercisesByKind ?? {}), ...Object.keys(b.stats?.exercisesByKind ?? {})])].map((k) => [
+          k,
+          Math.max(a.stats?.exercisesByKind?.[k] ?? 0, b.stats?.exercisesByKind?.[k] ?? 0),
+        ]),
+      ),
+    },
     updatedAt: Math.max(a.updatedAt ?? 0, b.updatedAt ?? 0),
   }
 }

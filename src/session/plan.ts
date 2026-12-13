@@ -28,6 +28,9 @@ export function pieceMinutes(pieceId: string): number {
 export function exerciseMinutes(ex: Exercise): number {
   if (ex.kind === 'keys') return keysMinutes(ex.rounds)
   if (ex.kind === 'reading') return ex.durationSec ? Math.ceil(ex.durationSec / 60) + 0.5 : readingMinutes(ex.rounds ?? 12)
+  if (ex.kind === 'rhythm') return Math.max(1.5, Math.round(((ex.bars * (ex.beats ?? 4) * 60) / (ex.tempo ?? 70) * 2.5 + 20) / 60 * 2) / 2)
+  if (ex.kind === 'ear') return Math.max(1, Math.round((ex.rounds * (6 + ex.length * 2)) / 60 * 2) / 2)
+  if (ex.kind === 'dynamics') return Math.max(1, Math.round((ex.rounds * 5) / 60 * 2) / 2)
   return pieceMinutes(ex.pieceId)
 }
 
@@ -36,15 +39,24 @@ interface Knowledge {
   letters: Set<Letter>
   notes: Set<string>
   pieces: { pieceId: string; hands: 'both' | 'right' | 'left'; mode: 'wait' | 'tempo'; title: string; tempoPct?: number }[]
+  rhythms: Set<string>
+  beats3: boolean
+  ear: Set<string>
+  earLength: number
 }
 function knowledgeOf(lessonIds: string[]): Knowledge {
-  const k: Knowledge = { letters: new Set(), notes: new Set(), pieces: [] }
+  const k: Knowledge = { letters: new Set(), notes: new Set(), pieces: [], rhythms: new Set(), beats3: false, ear: new Set(), earLength: 1 }
   for (const id of lessonIds) {
     const l = lessonById(id)
     if (!l) continue
     for (const ex of l.exercises) {
       if (ex.kind === 'keys') ex.targets.forEach((t) => k.letters.add(t))
       if (ex.kind === 'reading') ex.pool.forEach((n) => k.notes.add(n))
+      if (ex.kind === 'rhythm' && (ex.beats ?? 4) === 4) ex.patterns.forEach((p) => k.rhythms.add(p))
+      if (ex.kind === 'ear') {
+        ex.pool.forEach((n) => k.ear.add(n))
+        k.earLength = Math.max(k.earLength, ex.length)
+      }
       if (ex.kind === 'piece' && !k.pieces.some((p) => p.pieceId === ex.pieceId && p.hands === ex.hands)) {
         k.pieces.push({ pieceId: ex.pieceId, hands: ex.hands, mode: ex.mode, title: pieceById(ex.pieceId)?.title ?? ex.title, tempoPct: ex.tempoPct })
       }
@@ -90,7 +102,9 @@ const genPiece: ExGen = (k, s, budget, seed) => {
   const pick = ranked.find((p) => pieceMinutes(p.pieceId) <= budget + 0.5) ?? null
   if (!pick) return null
   const stars = s.pieces[pick.pieceId]?.stars ?? 0
-  const mode = stars >= 3 && pick.mode === 'wait' ? 'tempo' : pick.mode
+  // Passage en tempo seulement si la leçon de rythme est acquise.
+  const knowsRhythm = (s.lessons['l-rythme']?.stars ?? 0) >= 1
+  const mode = stars >= 3 && pick.mode === 'wait' && knowsRhythm ? 'tempo' : pick.mode
   const ex: Exercise = {
     kind: 'piece',
     title: pick.title,
@@ -101,6 +115,18 @@ const genPiece: ExGen = (k, s, budget, seed) => {
     howto: mode === 'tempo' && pick.mode === 'wait' ? 'Tu le maîtrises en mode attente : cette fois, en rythme !' : 'Vise une note de plus juste que la dernière fois.',
   }
   return { kind: 'exercise', ex, minutes: pieceMinutes(pick.pieceId), why: stars >= 3 ? 'Un morceau que tu aimes, pour le plaisir.' : `Révision : ${stars} ★ pour l’instant, on vise mieux.` }
+}
+
+const genRhythm: ExGen = (k) => {
+  if (k.rhythms.size < 2) return null
+  const ex: Exercise = { kind: 'rhythm', title: 'Rythme', patterns: [...k.rhythms], bars: 4, tempo: 70, howto: 'Tape le rythme sur **n’importe quelle touche**, en comptant les temps avec le métronome.' }
+  return { kind: 'exercise', ex, minutes: exerciseMinutes(ex), why: 'Le rythme seul, pour qu’il devienne naturel.' }
+}
+
+const genEar: ExGen = (k) => {
+  if (k.ear.size < 2) return null
+  const ex: Exercise = { kind: 'ear', title: 'Oreille', pool: [...k.ear], length: k.earLength, rounds: 6, howto: 'Écoute le Do puis la ou les notes suivantes, et retrouve-les au clavier.' }
+  return { kind: 'exercise', ex, minutes: exerciseMinutes(ex), why: 'Pour relier ce que tu entends à ce que tu joues.' }
 }
 
 const genChallenge: ExGen = (k) => {
@@ -143,11 +169,16 @@ export function buildPlan(s: State, minutes: number, seed = s.sessions.length): 
   const maxNew = minutes <= 10 ? 1 : minutes <= 20 ? 2 : minutes <= 30 ? 3 : 4
   const endTip = minutes >= 10 ? 0.5 : 0
   const todo = upcomingLessons(s)
-  const reviewPool = [...ALL_LESSONS].sort((a, b) => (s.lessons[a.id]?.best ?? 0) - (s.lessons[b.id]?.best ?? 0))
+  // À revoir d'abord : les leçons les moins réussies ; à égalité, les plus récentes
+  // (revoir « Trouver les Do » n'apporte rien à un élève qui joue à deux mains).
+  const idx = (id: string) => ALL_LESSONS.findIndex((l) => l.id === id)
+  const reviewPool = [...ALL_LESSONS].sort(
+    (a, b) => (s.lessons[a.id]?.stars ?? 0) - (s.lessons[b.id]?.stars ?? 0) || (s.lessons[a.id]?.best ?? 0) - (s.lessons[b.id]?.best ?? 0) || idx(b.id) - idx(a.id),
+  )
   const known = [...done]
-  const gens: ExGen[] = [genReading, genPiece, genKeys, ...(minutes >= 20 ? [genChallenge] : [])]
+  const gens: ExGen[] = [genReading, genPiece, genRhythm, genKeys, genEar, ...(minutes >= 20 ? [genChallenge] : [])]
   // Nombre maximum de chaque type d'exercice dans une séance (évite les répétitions).
-  const caps: Record<string, number> = { reading: minutes >= 45 ? 4 : minutes >= 30 ? 3 : 2, keys: before.notes.size < 2 ? 2 : 1, defi: 1 }
+  const caps: Record<string, number> = { reading: minutes >= 45 ? 4 : minutes >= 30 ? 3 : 2, keys: before.notes.size < 2 ? 2 : 1, defi: 1, rhythm: minutes >= 30 ? 2 : 1, ear: 1 }
   const counts: Record<string, number> = {}
   for (const p of plan) if (p.kind === 'exercise') counts[exKey(p.ex)] = (counts[exKey(p.ex)] ?? 0) + 1
   let lessonsAdded = 0
@@ -254,7 +285,9 @@ export function planItemTitle(it: PlanItem): string {
   return it.ex.title
 }
 export function planItemIcon(it: PlanItem): string {
-  return it.kind === 'tip' ? '💡' : it.kind === 'lesson' ? '📖' : it.ex.kind === 'piece' ? '🎵' : it.ex.kind === 'keys' ? '🎹' : '🎯'
+  if (it.kind === 'tip') return '💡'
+  if (it.kind === 'lesson') return '📖'
+  return { piece: '🎵', keys: '🎹', reading: '🎯', rhythm: '🥁', ear: '👂', dynamics: '🎚️' }[it.ex.kind]
 }
 
 /** « 30 s », « 2 min », « 1 min 30 ». */

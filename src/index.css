@@ -126,6 +126,11 @@ main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 60px; }
 .key.good { background: #86efac !important; }
 .key.bad { background: #fca5a5 !important; }
 .key-label { font-size: 0.68rem; color: var(--muted); font-weight: 600; pointer-events: none; }
+.finger-badge { position: absolute; top: 38%; left: 50%; transform: translateX(-50%); width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 800; font-size: 0.8rem; display: grid; place-items: center; pointer-events: none; box-shadow: 0 2px 6px rgba(79,70,229,.4); }
+.key.black .finger-badge { top: 30%; width: 18px; height: 18px; font-size: 0.72rem; }
+.feedback { display: flex; flex-direction: column; gap: 2px; width: 100%; }
+.feedback p { margin: 2px 0; }
+.feedback .btn { align-self: flex-start; margin-top: 4px; }
 .middle-c { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-bottom: auto; margin-top: auto; }
 
 /* ---- Lecteur de partition ---- */
@@ -216,6 +221,22 @@ main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 60px; }
 .sound-status { margin: 8px 0 8px 30px; }
 .sound-status p { margin: 4px 0; }
 .sound-settings > .btn { margin-left: 30px; margin-top: 6px; }
+
+/* ---- Motivation ---- */
+.hello { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 0.4em; }
+.hello h1 { margin: 0.2em 0; }
+.streak { padding: 5px 12px; border-radius: 999px; background: #f0eee8; font-weight: 600; color: var(--muted); }
+.streak.on { background: #ffedd5; color: #c2410c; }
+.badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
+.badge { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 3px; padding: 12px 8px; border-radius: 14px; border: 1px dashed var(--border); background: #faf9f6; }
+.badge .badge-emoji { font-size: 2rem; filter: grayscale(1); opacity: 0.5; }
+.badge.got { border: 1px solid #fcd34d; background: linear-gradient(160deg, #fffbeb, #fff); }
+.badge.got .badge-emoji { filter: none; opacity: 1; }
+.badge strong { font-size: 0.9rem; }
+.badge-toast { position: fixed; z-index: 60; left: 50%; transform: translateX(-50%); bottom: calc(24px + env(safe-area-inset-bottom)); display: flex; gap: 12px; align-items: center; background: #fff; border: 1px solid #fcd34d; box-shadow: 0 12px 30px rgba(0,0,0,.18); border-radius: 16px; padding: 12px 18px; cursor: pointer; animation: pop .35s ease-out; }
+.badge-toast div { display: flex; flex-direction: column; }
+.badge-toast-emoji { font-size: 2rem; }
+@keyframes pop { from { transform: translate(-50%, 20px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
 
 /* ---- Fenêtre modale ---- */
 .modal-backdrop { position: fixed; inset: 0; background: rgba(20, 20, 30, 0.45); display: grid; place-items: center; z-index: 50; padding: 16px; }
@@ -313,6 +334,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 60px; }
   .plan-list li { flex: 0 0 auto; max-width: 70vw; }
   .plan-list li:not(.on) .plan-title, .plan-list li:not(.on) .plan-min { display: none; }
   .tip-card { padding: 14px; gap: 10px; }
+  .badge-toast { bottom: calc(80px + env(safe-area-inset-bottom)); width: max-content; max-width: 92vw; }
   .ask { font-size: 1.6rem; margin-top: 14px; }
 }
 @media (max-width: 420px) {
@@ -347,3 +369,13 @@ main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 60px; }
   .modal-backdrop { padding: 8px; }
   .modal { padding: 16px; max-height: 94vh; overflow-y: auto; }
 }
+
+/* Nuances & oreille */
+.dynamics .dyn-mark { font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-weight: 700; font-size: 64px; line-height: 1; text-align: center; margin: 12px 0 4px; color: var(--accent); }
+.velocity-meter { position: relative; height: 22px; margin: 18px auto 6px; max-width: 420px; border-radius: 99px; background: linear-gradient(90deg, #e0e7ff, #a5b4fc 50%, #4f46e5); }
+.velocity-meter .zone { position: absolute; top: -4px; bottom: -4px; border: 3px solid var(--good); border-radius: 10px; background: rgba(22, 163, 74, .15); }
+.velocity-meter .needle { position: absolute; top: -10px; bottom: -10px; width: 4px; margin-left: -2px; border-radius: 2px; transition: left .15s ease-out; }
+.velocity-meter .needle.ok { background: var(--good); }
+.velocity-meter .needle.ko { background: #dc2626; }
+.ear .ask { font-size: 20px; font-weight: 600; text-align: center; margin: 14px 0; }
+.ear .pill { display: inline-block; padding: 4px 12px; border-radius: 999px; background: var(--accent-soft); margin: 2px; font-weight: 600; }

@@ -14,9 +14,11 @@ interface Props {
   to?: number
   marks?: Record<number, KeyMark>
   labels?: boolean
+  /** Numéro du doigt à utiliser, affiché sur la touche. */
+  fingers?: Record<number, string>
 }
 
-export function Piano({ from = 48, to = 84, marks = {}, labels }: Props) {
+export function Piano({ from = 48, to = 84, marks = {}, labels, fingers = {} }: Props) {
   const pressed = usePressedNotes()
   const { settings } = useStore()
   const showLabels = labels ?? settings.keyboardLabels
@@ -87,6 +89,7 @@ export function Piano({ from = 48, to = 84, marks = {}, labels }: Props) {
         <div className="piano" role="group" aria-label="Clavier" style={{ '--whites': whites.length } as React.CSSProperties}>
           {whites.map((m, i) => (
             <div key={m} className={cls(m)} style={{ left: `${i * whiteW}%`, width: `${whiteW}%` }} {...handlers(m)}>
+              {fingers[m] && <span className="finger-badge" title={`Doigt ${fingers[m]}`}>{fingers[m]}</span>}
               {m === 60 && <span className="middle-c" title="Do central" />}
               {showLabels && <span className="key-label">{midiLabel(m, settings.notation)}</span>}
             </div>
@@ -95,7 +98,11 @@ export function Piano({ from = 48, to = 84, marks = {}, labels }: Props) {
             .filter(isBlackKey)
             .map((m) => {
               const i = whites.filter((w) => w < m).length
-              return <div key={m} className={cls(m)} style={{ left: `${i * whiteW - whiteW * 0.3}%`, width: `${whiteW * 0.6}%` }} {...handlers(m)} />
+              return (
+                <div key={m} className={cls(m)} style={{ left: `${i * whiteW - whiteW * 0.3}%`, width: `${whiteW * 0.6}%` }} {...handlers(m)}>
+                  {fingers[m] && <span className="finger-badge" title={`Doigt ${fingers[m]}`}>{fingers[m]}</span>}
+                </div>
+              )
             })}
         </div>
       </div>

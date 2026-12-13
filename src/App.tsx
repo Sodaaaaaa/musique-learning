@@ -13,6 +13,7 @@ import { LibraryPage, PiecePage } from './pages/Library'
 import { ProgressPage } from './pages/Progress'
 import { SettingsPage } from './pages/Settings'
 import { SessionPage } from './pages/SessionPage'
+import { BadgeToast } from './components/BadgeToast'
 
 // [chemin, icône, libellé, libellé court (barre du bas sur téléphone)]
 const NAV = [
@@ -76,6 +77,7 @@ export default function App() {
       </header>
       <main>{content}</main>
       <SessionEndModal />
+      <BadgeToast />
     </>
   )
 }

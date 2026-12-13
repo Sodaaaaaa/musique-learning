@@ -7,6 +7,12 @@ export type Exercise =
   | { kind: 'keys'; title: string; targets: Letter[]; rounds: number; howto?: string }
   | { kind: 'reading'; title: string; pool: string[]; rounds?: number; durationSec?: number; howto?: string }
   | { kind: 'piece'; title: string; pieceId: string; mode: 'wait' | 'tempo'; hands: 'both' | 'right' | 'left'; tempoPct?: number; howto?: string }
+  /** Rythme seul : mesures tirées au hasard parmi `patterns` (« q q h », « h rq q »…), une touche au choix. */
+  | { kind: 'rhythm'; title: string; patterns: string[]; bars: number; tempo?: number; beats?: number; howto?: string }
+  /** Oreille : l'appli joue le Do de référence puis `length` notes de `pool`, l'élève les rejoue. */
+  | { kind: 'ear'; title: string; pool: string[]; length: number; rounds: number; howto?: string }
+  /** Nuances : jouer doux (p), moyen (mf) ou fort (f) avec la force de frappe du piano. */
+  | { kind: 'dynamics'; title: string; levels: ('p' | 'mf' | 'f')[]; rounds: number; howto?: string }
 
 export interface LessonStep {
   title: string
@@ -84,7 +90,7 @@ export const CURRICULUM: Unit[] = [
             pieceId: 'cinq-doigts',
             mode: 'wait',
             hands: 'right',
-            howto: 'Pose le **pouce (1) sur le Do central**, puis un doigt par touche jusqu’au petit doigt (5). Joue la touche qui s’allume, lentement, en gardant la main arrondie.',
+            howto: 'Pose le **pouce (1) sur le Do central**, puis un doigt par touche jusqu’au petit doigt (5). Ne t’occupe pas encore des signes sur la partition : **suis la touche qui s’allume** et le chiffre du doigt dessus. Lentement, main arrondie.',
           },
         ],
         recap: ['Assis au centre, avant-bras à l’horizontale.', 'Main arrondie, on joue avec le bout des doigts.', 'Pouce = 1 … petit doigt = 5.'],
@@ -132,7 +138,7 @@ export const CURRICULUM: Unit[] = [
       {
         id: 'l-do-re-mi',
         title: 'Do, Ré, Mi',
-        minutes: 3,
+        minutes: 4,
         goal: 'Reconnaître Do, Ré et Mi autour des 2 touches noires.',
         steps: [
           {
@@ -144,8 +150,11 @@ export const CURRICULUM: Unit[] = [
             keys: ['C4', 'D4', 'E4'],
           },
         ],
-        exercises: [{ kind: 'keys', title: 'Do, Ré ou Mi ?', targets: ['C', 'D', 'E'], rounds: 10, howto: 'Cherche toujours le groupe de 2 noires en premier, puis choisis gauche, milieu ou droite.' }],
-        recap: ['Do – Ré – Mi entourent les 2 noires.', 'Ré est entre les deux noires.'],
+        exercises: [
+          { kind: 'keys', title: 'Do, Ré ou Mi ?', targets: ['C', 'D', 'E'], rounds: 10, howto: 'Cherche toujours le groupe de 2 noires en premier, puis choisis gauche, milieu ou droite.' },
+          { kind: 'ear', title: 'À l’oreille : Ré ou Mi ?', pool: ['D4', 'E4'], length: 1, rounds: 6, howto: 'L’appli joue le **Do**, puis une autre note : **Ré** (la voisine, tout près) ou **Mi** (un peu plus haut). Retrouve-la au clavier.' },
+        ],
+        recap: ['Do – Ré – Mi entourent les 2 noires.', 'Ré est entre les deux noires.', 'Plus une note est loin du Do, plus l’écart s’entend.'],
         tipId: 'eyes',
       },
       {
@@ -163,7 +172,7 @@ export const CURRICULUM: Unit[] = [
           },
           {
             title: 'Les 7 notes',
-            text: ['Do Ré Mi Fa Sol La Si… puis on retombe sur un Do, et ça recommence ! Les 7 notes se répètent tout le long du clavier.'],
+            text: ['Do Ré Mi Fa Sol La Si… puis on retombe sur un Do, et ça recommence ! Les 7 notes se répètent tout le long du clavier.', 'D’un Do au Do suivant, il y a 8 touches blanches : on appelle ça une **octave**.'],
             keys: ['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5'],
           },
         ],
@@ -224,6 +233,7 @@ export const CURRICULUM: Unit[] = [
             text: [
               'En **mode attente**, la partition t’attend : joue la note sous le curseur vert, il avance tout seul. Aucune pression de temps.',
               'Clique d’abord sur **🔊 Écouter** pour entendre le morceau.',
+              'Les notes n’ont pas toutes la même forme (tête pleine, tête vide) : c’est leur **durée**. En mode attente on ne s’en occupe pas encore, on verra ça au chapitre Rythme.',
             ],
           },
         ],
@@ -242,6 +252,7 @@ export const CURRICULUM: Unit[] = [
             text: [
               'Bonne nouvelle : cette chanson n’utilise **que Do, Ré et Mi**. Tu sais déjà tout !',
               'Garde la même position : pouce sur Do. Écoute-la d’abord pour avoir la mélodie en tête.',
+              'On joue ici le début (« Au clair de la lune, mon ami Pierrot »), deux fois. La suite descend sous le Do : tu la joueras un peu plus tard dans le parcours.',
             ],
             keys: ['C4', 'D4', 'E4'],
           },
@@ -264,7 +275,7 @@ export const CURRICULUM: Unit[] = [
         goal: 'Lire de Do à Sol et placer tes 5 doigts.',
         steps: [
           {
-            title: 'Ligne, interligne, ligne…',
+            title: 'Ligne, espace, ligne…',
             text: [
               'Les notes montent en alternant **ligne, espace, ligne, espace**. Après Mi (1re ligne) : **Fa** dans le 1er espace, puis **Sol** sur la 2e ligne.',
             ],
@@ -299,6 +310,41 @@ export const CURRICULUM: Unit[] = [
         recap: ['5 doigts = 5 notes, la main ne bouge pas.'],
         tipId: 'breathe',
       },
+      {
+        id: 'l-intervalles',
+        title: 'Marches et sauts',
+        minutes: 7,
+        goal: 'Lire plus vite en regardant l’écart entre les notes.',
+        steps: [
+          {
+            title: 'Lire comme un pianiste',
+            text: [
+              'Les pianistes ne nomment pas chaque note : ils regardent **si ça monte ou si ça descend**, et **de combien**. C’est beaucoup plus rapide !',
+            ],
+          },
+          {
+            title: 'La marche (seconde)',
+            text: ['D’une ligne à l’espace juste au-dessus (ou l’inverse) : c’est la note **voisine**. Au clavier, le doigt d’à côté.'],
+            notes: ['C4', 'D4'],
+          },
+          {
+            title: 'Le petit saut (tierce)',
+            text: ['D’une ligne à la ligne suivante (ou d’un espace à l’espace suivant) : on **saute une note**. Au clavier, on saute un doigt : 1 → 3, 3 → 5.'],
+            notes: ['E4', 'G4'],
+          },
+          {
+            title: 'Le grand saut (quinte)',
+            text: ['Du pouce au petit doigt en position de Do : Do → Sol. Sur la portée, ça fait **ligne → ligne → ligne** (deux lignes plus haut).'],
+            notes: ['C4', 'G4'],
+          },
+        ],
+        exercises: [
+          { kind: 'ear', title: 'Marche, petit ou grand saut ?', pool: ['D4', 'E4', 'G4'], length: 1, rounds: 6, howto: 'Après le Do : **Ré** = marche, **Mi** = petit saut, **Sol** = grand saut. Écoute l’écart, puis joue.' },
+          { kind: 'piece', title: 'Hänschen klein', pieceId: 'hanschen-klein', mode: 'wait', hands: 'right', howto: 'Avant chaque note, demande-toi : marche ou saut ? Le premier saut (Sol → Mi) est une tierce, doigts 5 → 3.' },
+        ],
+        recap: ['Marche = note voisine, tierce = on saute une note, quinte = du pouce au 5.', 'On lit l’écart, pas chaque nom.'],
+        tipId: 'score-not-hands',
+      },
     ],
   },
   {
@@ -309,7 +355,7 @@ export const CURRICULUM: Unit[] = [
       {
         id: 'l-rythme',
         title: 'Rondes, blanches, noires',
-        minutes: 6,
+        minutes: 8,
         goal: 'Tenir chaque note le bon nombre de temps.',
         steps: [
           {
@@ -320,9 +366,10 @@ export const CURRICULUM: Unit[] = [
             ],
           },
           {
-            title: 'Les mesures',
+            title: 'Les mesures et le chiffrage',
             text: [
-              'Les barres verticales découpent la musique en **mesures** de 4 temps. Compte à voix haute : « **1, 2, 3, 4** », avec le métronome.',
+              'Les barres verticales découpent la musique en **mesures**. Le chiffre **4/4** au début veut dire : **4 temps par mesure**.',
+              'Le **métronome** est un clic régulier qui donne les temps (le 1er clic de chaque mesure est plus aigu). Compte à voix haute : « **1, 2, 3, 4** ».',
             ],
           },
           {
@@ -332,9 +379,54 @@ export const CURRICULUM: Unit[] = [
             ],
           },
         ],
-        exercises: [{ kind: 'piece', title: 'Le pas du marcheur', pieceId: 'pas-du-marcheur', mode: 'tempo', hands: 'right', tempoPct: 80, howto: 'Compte « 1, 2, 3, 4 » à voix haute avec le métronome. Une ronde : tu appuies sur 1 et tu tiens jusqu’à 4.' }],
-        recap: ['Noire 1 temps, blanche 2, ronde 4.', 'Compter à voix haute aide énormément.'],
+        exercises: [
+          { kind: 'rhythm', title: 'Le rythme seul', patterns: ['q q q q', 'h h', 'w', 'q q h', 'h q q'], bars: 4, tempo: 60, howto: 'Pas de notes à lire : tape le rythme sur **n’importe quelle touche**. Appuie pile sur le clic, et **tiens** les blanches et les rondes.' },
+          { kind: 'piece', title: 'Le pas du marcheur', pieceId: 'pas-du-marcheur', mode: 'tempo', hands: 'right', tempoPct: 80, howto: 'Compte « 1, 2, 3, 4 » à voix haute avec le métronome. Une ronde : tu appuies sur 1 et tu tiens jusqu’à 4.' },
+        ],
+        recap: ['Noire 1 temps, blanche 2, ronde 4.', '4/4 = 4 temps par mesure.', 'Compter à voix haute aide énormément.'],
         tipId: 'count-aloud',
+      },
+      {
+        id: 'l-silences',
+        title: 'Les silences',
+        minutes: 6,
+        goal: 'Compter les temps même quand on ne joue pas.',
+        steps: [
+          {
+            title: 'Le silence se compte aussi',
+            text: [
+              'En musique, les silences ont une durée précise, comme les notes. Pendant un silence, on **lève le doigt** et on **continue de compter**.',
+              '**Soupir** (petit éclair) = 1 temps. **Demi-pause** (petit rectangle posé sur la ligne) = 2 temps. **Pause** (rectangle accroché sous la ligne) = 4 temps, ou toute la mesure.',
+            ],
+          },
+        ],
+        exercises: [
+          { kind: 'rhythm', title: 'Rythme avec silences', patterns: ['q rq q rq', 'h rh', 'q q h', 'rq q q q', 'h q rq'], bars: 4, tempo: 60, howto: 'Tape les notes, **lève la main** sur les silences. Compte à voix haute : le silence prend sa place dans le « 1, 2, 3, 4 ».' },
+          { kind: 'piece', title: 'Chut… les silences', pieceId: 'silences', mode: 'tempo', hands: 'right', tempoPct: 80, howto: 'Sur chaque soupir, lève le doigt pile sur le temps. Ne te précipite pas sur la note suivante.' },
+        ],
+        recap: ['Soupir 1 temps, demi-pause 2, pause 4.', 'Pendant un silence : doigt levé, on compte.'],
+        tipId: 'count-aloud',
+      },
+      {
+        id: 'l-croches',
+        title: 'Les croches',
+        minutes: 6,
+        goal: 'Jouer deux notes par temps, bien régulières.',
+        steps: [
+          {
+            title: 'Deux notes dans un temps',
+            text: [
+              'Une **croche** dure **½ temps**. Deux croches reliées par une barre = 1 temps : on dit « **ti-ti** » (et « **ta** » pour une noire).',
+              'Pour compter : « **1 et 2 et 3 et 4 et** ». Les croches tombent sur le chiffre et sur le « et ».',
+            ],
+          },
+        ],
+        exercises: [
+          { kind: 'rhythm', title: 'Ta et ti-ti', patterns: ['q q e e q', 'e e q h', 'q e e q q', 'e e e e h', 'h e e q'], bars: 4, tempo: 60, howto: 'Dis « ta » sur les noires et « ti-ti » sur les croches en tapant. Les deux croches doivent être bien égales.' },
+          { kind: 'piece', title: 'Les croches qui courent', pieceId: 'croches', mode: 'tempo', hands: 'right', tempoPct: 75, howto: 'Position de Do. Garde les croches régulières, comme un petit trot.' },
+        ],
+        recap: ['Croche = ½ temps ; 2 croches = 1 temps (« ti-ti »).', 'On compte « 1 et 2 et… ».'],
+        tipId: 'slow',
       },
       {
         id: 'l-ode-tempo',
@@ -353,6 +445,55 @@ export const CURRICULUM: Unit[] = [
         exercises: [{ kind: 'piece', title: 'Ode à la joie', pieceId: 'ode-joie', mode: 'tempo', hands: 'right', tempoPct: 70, howto: 'Tu connais déjà les notes : concentre-toi sur la régularité. Mieux vaut lent et régulier que rapide et hésitant.' }],
         recap: ['Noire pointée + croche = 2 temps (« taaa-ti »).'],
         tipId: 'mistakes',
+      },
+      {
+        id: 'l-valse',
+        title: 'La valse à 3 temps',
+        minutes: 6,
+        goal: 'Jouer dans une mesure à 3 temps.',
+        steps: [
+          {
+            title: 'Le chiffrage 3/4',
+            text: [
+              'Toutes les musiques ne marchent pas par 4. La **valse** se compte « **UN**-deux-trois, **UN**-deux-trois » : c’est le chiffrage **3/4**.',
+              'Une **blanche pointée** dure 3 temps (2 + la moitié de 2) : elle remplit toute une mesure de valse.',
+            ],
+          },
+        ],
+        exercises: [
+          { kind: 'rhythm', title: 'Rythme à 3 temps', patterns: ['h q', 'q q q', 'h.', 'q h'], bars: 4, tempo: 72, beats: 3, howto: 'Compte « UN-deux-trois » en appuyant un peu plus sur le UN. Tiens la blanche pointée sur les 3 temps.' },
+          { kind: 'piece', title: 'Petite valse', pieceId: 'valse', mode: 'tempo', hands: 'right', tempoPct: 80, howto: 'Position de Do. Balance-toi un peu : UN-deux-trois.' },
+        ],
+        recap: ['3/4 = 3 temps par mesure (valse).', 'Blanche pointée = 3 temps.'],
+        tipId: 'arm-weight',
+      },
+      {
+        id: 'l-nuances',
+        title: 'Doux, fort, lié, détaché',
+        minutes: 6,
+        goal: 'Donner de l’expression : jouer doux ou fort, lié ou détaché.',
+        steps: [
+          {
+            title: 'Les nuances',
+            text: [
+              '**p** (*piano*) = doux. **mf** (*mezzo-forte*) = moyennement fort. **f** (*forte*) = fort. Ces lettres s’écrivent sous la portée.',
+              'Doux : le doigt part **tout près** de la touche. Fort : on laisse tomber le **poids du bras**, sans raidir le doigt.',
+            ],
+          },
+          {
+            title: 'Lié ou détaché',
+            text: [
+              '**Lié** (*legato*) : on enchaîne les notes sans trou, le doigt suivant appuie au moment où le précédent se lève. C’est le toucher normal.',
+              '**Détaché** (*staccato*, un point sur la note) : la note est courte, le doigt rebondit.',
+            ],
+          },
+        ],
+        exercises: [
+          { kind: 'dynamics', title: 'Doux ou fort ?', levels: ['p', 'f'], rounds: 8, howto: 'Vise la zone colorée. Ton piano envoie la force de chaque note : l’appli la mesure.' },
+          { kind: 'piece', title: 'L’écho', pieceId: 'echo', mode: 'wait', hands: 'right', howto: 'Joue les mesures **f** fort et les mesures **p** très doux, comme un écho. Garde un toucher lié.' },
+        ],
+        recap: ['p = doux, mf = moyen, f = fort.', 'Lié = sans trou, détaché = court.'],
+        tipId: 'arm-weight',
       },
     ],
   },
@@ -396,6 +537,11 @@ export const CURRICULUM: Unit[] = [
             ],
             keys: ['C4', 'G4', 'A4'],
           },
+          {
+            title: 'Retour à la maison',
+            text: ['Après le La, la mélodie redescend (Sol, Fa, Fa, Mi…) : la main **reprend sa position de Do**, Fa = 4 et Sol = 5. Suis les petits chiffres, ils changent exprès.'],
+            keys: ['F4', 'G4'],
+          },
         ],
         exercises: [{ kind: 'piece', title: 'Ah ! vous dirai-je, maman', pieceId: 'vous-dirai-je', mode: 'wait', hands: 'right', howto: 'Le saut Do → Sol au début : regarde les doigtés (1 puis 4). Garde le poignet souple.' }],
         recap: ['Quand la mélodie sort des 5 doigts, on adapte les doigtés.'],
@@ -419,30 +565,132 @@ export const CURRICULUM: Unit[] = [
             title: 'Le secret',
             text: ['Prépare le pouce **pendant** que tu joues Ré et Mi : il avance déjà sous la main. Le coude reste souple et suit le mouvement.'],
           },
+          {
+            title: 'Et pour redescendre ?',
+            text: ['C’est le chemin inverse : 5-4-3-2-1 de Do aigu à Fa, puis le **3e doigt passe par-dessus le pouce** pour jouer le Mi, et on finit 2-1 sur Ré-Do.'],
+          },
         ],
         exercises: [{ kind: 'piece', title: 'La gamme de Do', pieceId: 'gamme-do', mode: 'wait', hands: 'right', howto: 'Très lentement. Le passage du pouce doit être doux, sans « sauter » avec le poignet.' }],
-        recap: ['Montée : 1-2-3, pouce sous la main, 1-2-3-4-5.'],
+        recap: ['Montée : 1-2-3, pouce sous la main, 1-2-3-4-5.', 'Descente : 5-4-3-2-1, le 3 passe par-dessus le pouce, 2-1.'],
         tipId: 'elbows',
       },
       {
         id: 'l-frere-jacques',
         title: 'Frère Jacques',
-        minutes: 6,
-        goal: 'Jouer des croches et descendre sous le Do.',
+        minutes: 9,
+        goal: 'Lire sous le Do central et changer de position en jouant.',
         steps: [
           {
-            title: 'Les croches',
-            text: ['Deux **croches** reliées par une barre se jouent **deux fois plus vite** qu’une noire : « ti-ti » pour un temps.'],
+            title: 'Sous le Do central',
+            text: [
+              'Le Do central a sa petite ligne. Juste en dessous : **Si**, accroché sous cette petite ligne, puis **La**, sur une **2e petite ligne**, et **Sol**, accroché sous celle-ci.',
+              'On descend toujours ligne, espace, ligne… même en dehors de la portée.',
+            ],
+            notes: ['B3@G', 'A3@G', 'G3@G'],
           },
           {
-            title: 'Un Sol grave',
-            text: ['À la fin, la mélodie descend sur le **Sol sous le Do central**. La main se déplace : regarde bien les doigtés.'],
+            title: 'La main voyage',
+            text: ['Frère Jacques change trois fois de position. On **déplace la main pendant une note longue** (la blanche juste avant), jamais au milieu d’un passage rapide. Les croches (« ti-ti ») sont celles que tu connais.'],
             keys: ['G3', 'C4'],
           },
         ],
-        exercises: [{ kind: 'piece', title: 'Frère Jacques', pieceId: 'frere-jacques', mode: 'wait', hands: 'right', howto: 'Repère les changements de position (les doigtés repartent de 1). Déplace la main pendant la note longue juste avant.' }],
-        recap: ['2 croches = 1 temps (« ti-ti »).', 'On déplace la main pendant une note longue.'],
+        exercises: [
+          { kind: 'reading', title: 'Lire autour du Do central', pool: ['G3@G', 'A3@G', 'B3@G', 'C4', 'D4'], rounds: 12, howto: 'Repère d’abord le Do avec sa petite ligne, puis descends marche par marche.' },
+          { kind: 'piece', title: 'Frère Jacques (attente)', pieceId: 'frere-jacques', mode: 'wait', hands: 'right', howto: 'Repère les changements de position (les doigtés repartent de 1). Déplace la main pendant la note longue juste avant.' },
+          { kind: 'piece', title: 'Frère Jacques (tempo)', pieceId: 'frere-jacques', mode: 'tempo', hands: 'right', tempoPct: 70, howto: 'Compte « 1 et 2 et » pour les croches. Si tu rates un déplacement, continue : le prochain temps t’attend.' },
+        ],
+        recap: ['Sous le Do : Si, La, Sol (avec des petites lignes).', 'On déplace la main pendant une note longue.'],
         tipId: 'short-daily',
+      },
+      {
+        id: 'l-clair-lune-complet',
+        title: 'Au clair de la lune, en entier',
+        minutes: 7,
+        goal: 'Jouer une chanson complète avec son couplet du milieu.',
+        steps: [
+          {
+            title: 'Le passage du milieu',
+            text: [
+              'Au milieu de la chanson (« Ma chandelle est morte… »), la mélodie descend sous le Do : **Ré, La, Sol** graves.',
+              'La main se pose plus bas pour ce passage : **5 sur Ré, 2 sur La, 1 sur Sol**, puis elle revient en position de Do.',
+            ],
+            keys: ['G3', 'A3', 'D4'],
+          },
+        ],
+        exercises: [
+          { kind: 'piece', title: 'Au clair de la lune (complet)', pieceId: 'clair-de-lune-complet', mode: 'wait', hands: 'right', howto: 'Repère le passage du milieu avant de commencer. Déplace la main sur la note longue qui le précède.' },
+        ],
+        recap: ['Une chanson = des parties qui reviennent. Repère-les avant de jouer.'],
+        tipId: 'small-chunks',
+      },
+    ],
+  },
+  {
+    id: 'u-noires',
+    title: 'Les touches noires',
+    emoji: '🎼',
+    lessons: [
+      {
+        id: 'l-dieses',
+        title: 'Le dièse ♯',
+        minutes: 7,
+        goal: 'Jouer et lire une touche noire.',
+        steps: [
+          {
+            title: 'Les touches noires',
+            text: [
+              'Une touche noire est juste à côté d’une blanche. Le **dièse ♯** veut dire : la touche **juste à droite** (un peu plus aiguë).',
+              'Fa♯ = la touche noire entre Fa et Sol.',
+            ],
+            keys: ['F4', 'F#4', 'G4'],
+          },
+          {
+            title: 'Sur la partition',
+            text: [
+              'Le ♯ s’écrit **devant** la note, sur sa ligne ou son espace. Il reste valable **jusqu’à la fin de la mesure**.',
+              'Le **bécarre ♮** annule le dièse : on revient à la touche blanche.',
+            ],
+            notes: ['F#4', 'F4'],
+          },
+          {
+            title: 'La position de Ré',
+            text: ['Pose le pouce sur Ré : Ré, Mi, **Fa♯**, Sol, La. Le 3e doigt joue la touche noire, un peu plus loin dans le clavier.'],
+            keys: ['D4', 'E4', 'F#4', 'G4', 'A4'],
+          },
+        ],
+        exercises: [
+          { kind: 'reading', title: 'Lire avec un dièse', pool: ['D4', 'E4', 'F#4', 'G4', 'A4'], rounds: 14, howto: 'Regarde s’il y a un ♯ devant la note avant de jouer.' },
+          { kind: 'piece', title: 'En position de Ré', pieceId: 'position-re', mode: 'wait', hands: 'right', howto: 'Pouce sur Ré. Le 3e doigt avance un peu pour attraper le Fa♯.' },
+        ],
+        recap: ['♯ = la touche juste à droite.', '♮ annule l’altération ; elle vaut toute la mesure.'],
+        tipId: 'fingertips',
+      },
+      {
+        id: 'l-bemols',
+        title: 'Le bémol ♭',
+        minutes: 6,
+        goal: 'Comprendre le bémol et la position de Fa.',
+        steps: [
+          {
+            title: 'Le bémol',
+            text: [
+              'Le **bémol ♭** veut dire : la touche **juste à gauche** (un peu plus grave).',
+              'Si♭ = la touche noire entre La et Si. Chaque touche noire a donc deux noms : La♯ = Si♭.',
+            ],
+            keys: ['A4', 'Bb4', 'B4'],
+          },
+          {
+            title: 'La position de Fa',
+            text: ['Pouce sur Fa : Fa, Sol, La, **Si♭**, Do. Le 4e doigt joue la touche noire.'],
+            keys: ['F4', 'G4', 'A4', 'Bb4', 'C5'],
+          },
+        ],
+        exercises: [
+          { kind: 'reading', title: 'Lire avec un bémol', pool: ['F4', 'G4', 'A4', 'Bb4', 'C5'], rounds: 14, howto: 'Le ♭ ressemble à un petit b : touche juste à gauche.' },
+          { kind: 'piece', title: 'En position de Fa', pieceId: 'position-fa', mode: 'wait', hands: 'right', howto: 'Pouce sur Fa. Le 4e doigt se pose sur le Si♭, la main reste ronde.' },
+        ],
+        recap: ['♭ = la touche juste à gauche.', 'Une touche noire a deux noms (La♯ = Si♭).'],
+        tipId: 'relax-hand',
       },
     ],
   },
@@ -480,6 +728,32 @@ export const CURRICULUM: Unit[] = [
         tipId: 'left-hand',
       },
       {
+        id: 'l-do-central-2-cles',
+        title: 'Le Do central, des deux côtés',
+        minutes: 6,
+        goal: 'Relier les deux portées autour du Do central.',
+        steps: [
+          {
+            title: 'Le même Do, deux écritures',
+            text: [
+              'Le Do central peut s’écrire **sous la clé de sol** (avec sa petite ligne) ou **au-dessus de la clé de fa** (avec une petite ligne aussi). C’est **la même touche** !',
+              'Le grand piano est une seule échelle : la clé de fa pour le bas, la clé de sol pour le haut, le Do central au milieu.',
+            ],
+            notes: ['C4@G', 'C4@F'],
+          },
+          {
+            title: 'Juste en dessous',
+            text: ['En clé de fa, sous le Do central : **Si** (dans l’espace au-dessus de la 5e ligne), **La** (sur la 5e ligne), puis Sol (4e espace).'],
+            notes: ['A3', 'B3', 'C4@F'],
+          },
+        ],
+        exercises: [
+          { kind: 'reading', title: 'Autour du Do central (clé de fa)', pool: ['F3', 'G3', 'A3', 'B3', 'C4@F'], rounds: 14, howto: 'Repère le Do central avec sa petite ligne au-dessus de la portée, et descends.' },
+        ],
+        recap: ['Do central = même touche, sous la clé de sol ou au-dessus de la clé de fa.'],
+        tipId: 'center',
+      },
+      {
         id: 'l-promenade',
         title: 'Promenade main gauche',
         minutes: 7,
@@ -490,6 +764,7 @@ export const CURRICULUM: Unit[] = [
             text: [
               'La partition a maintenant **deux portées** reliées : en haut la main droite (qui se repose ici), en bas la main gauche.',
               'Joue sans regarder ta main : elle est déjà en position de Do.',
+              'Les **pauses** dans la portée du haut veulent dire : la main droite ne joue pas. Elle se repose sur tes genoux ou au bord du clavier.',
             ],
           },
         ],
@@ -535,23 +810,82 @@ export const CURRICULUM: Unit[] = [
       {
         id: 'l-2m-ode',
         title: 'Ode à la joie à deux mains',
-        minutes: 10,
-        goal: 'Jouer ta première pièce complète, en mesure.',
+        minutes: 8,
+        goal: 'Assembler l’Ode à la joie à deux mains.',
         steps: [
           {
             title: 'Ta première pièce complète',
             text: [
               'La main droite joue la mélodie que tu connais, la gauche l’accompagne avec Do et Sol.',
-              'D’abord en mode attente, puis en tempo. Bravo d’être arrivé jusqu’ici ! 🎉',
+              'D’abord les deux mains en mode attente. Puis la main droite en tempo pendant que **l’appli joue la main gauche** pour toi : tu entends le résultat final.',
             ],
           },
         ],
         exercises: [
           { kind: 'piece', title: 'Deux mains (attente)', pieceId: 'ode-joie-2m', mode: 'wait', hands: 'both', howto: 'Prends le temps de placer les deux mains à chaque changement de note à gauche.' },
-          { kind: 'piece', title: 'Deux mains (tempo)', pieceId: 'ode-joie-2m', mode: 'tempo', hands: 'both', tempoPct: 70, howto: 'Compte « 1, 2, 3, 4 ». Si tu te perds, ne t’arrête pas : retrouve le temps suivant.' },
+          { kind: 'piece', title: 'Main droite en tempo', pieceId: 'ode-joie-2m', mode: 'tempo', hands: 'right', tempoPct: 70, howto: 'L’appli joue la main gauche. Toi, garde la mélodie bien en place avec le métronome.' },
+        ],
+        recap: ['Assembler : mains ensemble lentement, puis chaque main en tempo.'],
+        tipId: 'listen-first',
+      },
+      {
+        id: 'l-2m-ode-tempo',
+        title: 'Ode à la joie : en mesure !',
+        minutes: 8,
+        goal: 'Jouer ta première pièce à deux mains, en mesure.',
+        steps: [
+          {
+            title: 'Le grand final',
+            text: [
+              'D’abord la main gauche seule en tempo (l’appli joue la mélodie), puis **les deux mains ensemble**, lentement.',
+              'Si tu te perds, **ne t’arrête pas** : retrouve le temps suivant. Les pianistes appellent ça « garder le fil ». Bravo d’être arrivé jusqu’ici ! 🎉',
+            ],
+          },
+        ],
+        exercises: [
+          { kind: 'piece', title: 'Main gauche en tempo', pieceId: 'ode-joie-2m', mode: 'tempo', hands: 'left', tempoPct: 70, howto: 'L’appli joue la mélodie. Garde tes notes longues bien tenues.' },
+          { kind: 'piece', title: 'Deux mains en tempo', pieceId: 'ode-joie-2m', mode: 'tempo', hands: 'both', tempoPct: 70, howto: 'Compte « 1, 2, 3, 4 ». Si tu te perds, ne t’arrête pas : retrouve le temps suivant.' },
         ],
         recap: ['Tu sais lire, compter et jouer à deux mains. 🎉'],
         tipId: 'stretch',
+      },
+    ],
+  },
+  {
+    id: 'u-accords',
+    title: 'Accompagner avec des accords',
+    emoji: '🎹',
+    lessons: [
+      {
+        id: 'l-accords',
+        title: 'Tes premiers accords',
+        minutes: 8,
+        goal: 'Jouer plusieurs notes en même temps pour accompagner une mélodie.',
+        steps: [
+          {
+            title: 'Un accord',
+            text: [
+              'Un **accord**, c’est plusieurs notes jouées **ensemble**. Sur la partition, elles sont empilées les unes sur les autres.',
+              'L’accord de **Do** : Do-Mi-Sol, une note sur deux. Main gauche : **5-3-1**.',
+            ],
+            keys: ['C3', 'E3', 'G3'],
+          },
+          {
+            title: 'L’accord de Sol 7',
+            text: ['Pour changer d’accord sans bouger la main : **Si-Fa-Sol**, doigts **5-2-1**. Seul le 5 descend d’une touche, le 3 devient 2 et monte d’une touche.'],
+            keys: ['B2', 'F3', 'G3'],
+          },
+          {
+            title: 'Accompagner',
+            text: ['La plupart des chansons se jouent avec la mélodie à droite et des accords à gauche. Tu viens d’apprendre les deux accords d’« Au clair de la lune » !'],
+          },
+        ],
+        exercises: [
+          { kind: 'piece', title: 'Accords main gauche', pieceId: 'accords-mg', mode: 'wait', hands: 'left', howto: 'Appuie les trois notes pile ensemble, comme un seul geste du bras.' },
+          { kind: 'piece', title: 'Au clair de la lune avec accords', pieceId: 'clair-de-lune-accords', mode: 'wait', hands: 'both', howto: 'La gauche pose l’accord au début de la mesure et le tient pendant que la droite chante.' },
+        ],
+        recap: ['Accord = notes jouées ensemble.', 'Do = Do-Mi-Sol (5-3-1), Sol7 = Si-Fa-Sol (5-2-1).'],
+        tipId: 'arm-weight',
       },
     ],
   },

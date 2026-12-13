@@ -9,9 +9,15 @@ const PC_SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B
 
 export type Notation = 'fr' | 'en'
 
+/** Une note peut imposer sa clé d'affichage : "B3@G" = Si3 lu en clé de sol (sinon : clé de sol dès l'octave 4). */
+export function splitClef(note: string): [string, 'G' | 'F'] {
+  const [n, c] = note.split('@')
+  return [n, c === 'G' || c === 'F' ? c : Number(n.slice(-1)) >= 4 ? 'G' : 'F']
+}
+
 /** "C4", "F#3", "Bb2" -> numéro MIDI (Do central C4 = 60). */
 export function noteToMidi(note: string): number {
-  const m = /^([A-G])([#b]?)(-?\d)$/.exec(note)
+  const m = /^([A-G])([#b]?)(-?\d)(?:@[GF])?$/.exec(note)
   if (!m) throw new Error(`Note invalide : ${note}`)
   const [, letter, acc, oct] = m
   const alter = acc === '#' ? 1 : acc === 'b' ? -1 : 0
@@ -29,7 +35,7 @@ export function isBlackKey(midi: number): boolean {
 
 /** Nom lisible d'une note ("C4", "C#", "D") selon la notation choisie. */
 export function noteLabel(note: string, notation: Notation = 'fr', withOctave = false): string {
-  const m = /^([A-G])([#b]?)(-?\d)?$/.exec(note)
+  const m = /^([A-G])([#b]?)(-?\d)?(?:@[GF])?$/.exec(note)
   if (!m) return note
   const [, letter, acc, oct] = m
   const base = notation === 'fr' ? SOLFEGE[letter as Letter] : letter

@@ -7,6 +7,7 @@ import { MidiUnsupported, isTouch } from '../components/MidiHint'
 import { TipCard } from '../components/TipCard'
 import { tipOfTheDay } from '../data/tips'
 import { planItemTitle } from '../session/plan'
+import { dayStreak, practicedToday } from '../data/badges'
 
 const DAYS = ['L', 'M', 'M', 'J', 'V', 'S', 'D']
 
@@ -26,7 +27,18 @@ export function Dashboard() {
 
   return (
     <div className="page dashboard">
-      <h1>Bonjour 👋</h1>
+      <div className="hello">
+        <h1>Bonjour 👋</h1>
+        {(() => {
+          const n = dayStreak(s)
+          const today = practicedToday(s)
+          return (
+            <span className={`streak ${today ? 'on' : ''}`} title={today ? 'Tu as joué aujourd’hui' : 'Joue aujourd’hui pour garder ta série'}>
+              🔥 {n} jour{n > 1 ? 's' : ''}{!today && n > 0 ? ' — joue aujourd’hui pour la garder !' : ''}
+            </span>
+          )
+        })()}
+      </div>
       {!midi.supported ? (
         <MidiUnsupported />
       ) : midi.devices.length === 0 ? (

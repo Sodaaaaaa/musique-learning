@@ -2,6 +2,7 @@
 import { useEffect, useRef } from 'react'
 import { OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
 import { singleNoteXml } from '../music/musicxml'
+import { splitClef } from '../music/notes'
 
 export function StaffNote({ note, state }: { note: string; state?: 'good' | 'bad' | null }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -21,9 +22,9 @@ export function StaffNote({ note, state }: { note: string; state?: 'good' | 'bad
     // Gravure plus petite dans les vignettes étroites (illustrations des leçons sur téléphone).
     const w = ref.current?.clientWidth ?? 240
     osmd.current.Zoom = w < 130 ? 1.05 : w < 180 ? 1.4 : 1.8
-    const clef = Number(note.slice(-1)) >= 4 ? 'G' : 'F'
+    const [pitch, clef] = splitClef(note)
     let cancelled = false
-    osmd.current.load(singleNoteXml(note, clef)).then(() => {
+    osmd.current.load(singleNoteXml(pitch, clef)).then(() => {
       if (!cancelled) osmd.current!.render()
     })
     return () => {

@@ -6,6 +6,7 @@ import { deleteRemoteScore, downloadScore, uploadScore } from './cloud/scores'
 import { ALL_LESSONS } from './data/curriculum'
 import type { Notation } from './music/notes'
 import type { PlanItem } from './session/plan'
+import { BADGES, todayKey } from './data/badges'
 
 export interface SessionRecord {
   start: number
@@ -60,6 +61,11 @@ export interface State {
   deletedScores?: string[]
   /** Horodatage de la dernière modification locale (sert à la synchro). */
   updatedAt: number
+  /** Jours où l'élève a joué (AAAA-MM-JJ), pour la série de jours. */
+  practiceDays?: string[]
+  /** Autocollants obtenus : id -> date. */
+  badges?: Record<string, number>
+  stats?: { notesCorrect: number; bestChallenge: number; exercisesByKind: Record<string, number> }
 }
 
 const KEY = 'musique-learning:v1'
@@ -108,10 +114,44 @@ function commit(next: State) {
 export function mutate(fn: (draft: State) => void) {
   const draft = structuredClone(state)
   fn(draft)
+  checkBadges(draft)
   draft.updatedAt = Date.now()
   commit(draft)
   localChangeListeners.forEach((l) => l())
 }
+
+// ---------- Autocollants ----------
+let newBadges: string[] = []
+const badgeListeners = new Set<() => void>()
+function checkBadges(s: State) {
+  for (const b of BADGES) {
+    if (s.badges?.[b.id]) continue
+    if (b.check(s)) {
+      s.badges = { ...s.badges, [b.id]: Date.now() }
+      newBadges = [...newBadges, b.id]
+      queueMicrotask(() => badgeListeners.forEach((l) => l()))
+    }
+  }
+}
+/** Autocollants gagnés depuis l'ouverture de l'appli et pas encore affichés. */
+export function useNewBadges(): string[] {
+  return useSyncExternalStore(
+    (l) => {
+      badgeListeners.add(l)
+      return () => badgeListeners.delete(l)
+    },
+    () => newBadges,
+  )
+}
+export function dismissBadge(id: string) {
+  newBadges = newBadges.filter((b) => b !== id)
+  badgeListeners.forEach((l) => l())
+}
+const markPracticeDay = (s: State) => {
+  const k = todayKey()
+  if (!(s.practiceDays ?? []).includes(k)) s.practiceDays = [...(s.practiceDays ?? []), k].slice(-400)
+}
+const statsOf = (s: State) => (s.stats ??= { notesCorrect: 0, bestChallenge: 0, exercisesByKind: {} })
 /** Remplace l'état sans le signaler comme modification locale (utilisé par la synchro). */
 export function replaceState(next: State) {
   commit({ ...initial, ...next, settings: { ...initial.settings, ...next.settings } })
@@ -189,7 +229,11 @@ export function endSession() {
 // ---------- Résultats ----------
 export function recordNote(note: string | null, correct: boolean, ms?: number) {
   mutate((s) => {
-    if (correct) s.xp += 1
+    markPracticeDay(s)
+    if (correct) {
+      s.xp += 1
+      statsOf(s).notesCorrect++
+    }
     if (s.activeSession) {
       if (correct) s.activeSession.notesCorrect++
       else s.activeSession.notesWrong++
@@ -209,9 +253,13 @@ export function starsFor(accuracy: number): number {
   return accuracy >= 0.95 ? 3 : accuracy >= 0.8 ? 2 : accuracy >= 0.5 ? 1 : 0
 }
 
-export function recordExercise(opts: { pieceId?: string; accuracy: number }) {
+export function recordExercise(opts: { pieceId?: string; accuracy: number; kind?: string; challengeScore?: number }) {
   mutate((s) => {
+    markPracticeDay(s)
     if (s.activeSession) s.activeSession.exercises++
+    const st = statsOf(s)
+    if (opts.kind && opts.accuracy >= 0.5) st.exercisesByKind = { ...st.exercisesByKind, [opts.kind]: (st.exercisesByKind[opts.kind] ?? 0) + 1 }
+    if (opts.challengeScore !== undefined) st.bestChallenge = Math.max(st.bestChallenge, opts.challengeScore)
     if (opts.pieceId) {
       const p = (s.pieces[opts.pieceId] ??= { stars: 0, best: 0, plays: 0 })
       p.plays++

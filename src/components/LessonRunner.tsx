@@ -52,7 +52,7 @@ export function LessonRunner({ lesson, onDone, doneLabel }: { lesson: Lesson; on
 
   const finishEx = (i: number) => (acc: number) => {
     const e = lesson.exercises[i]
-    recordExercise({ pieceId: e.kind === 'piece' ? e.pieceId : undefined, accuracy: acc })
+    recordExercise({ pieceId: e.kind === 'piece' ? e.pieceId : undefined, accuracy: acc, kind: e.kind })
     setResults((r) => {
       const n = [...r]
       n[i] = Math.max(n[i] ?? 0, acc)

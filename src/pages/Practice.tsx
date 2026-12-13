@@ -5,6 +5,15 @@ import { NoteReading } from '../components/NoteReading'
 import { KeyFinder } from '../components/KeyFinder'
 import { Stars } from '../components/Stars'
 import { noteLabel, type Letter } from '../music/notes'
+import { ExerciseView } from '../components/ExerciseView'
+import type { Exercise } from '../data/curriculum'
+
+const EXTRA: Record<string, { title: string; ex: Exercise }> = {
+  rythme: { title: 'Rythme à 4 temps', ex: { kind: 'rhythm', title: 'Rythme', patterns: ['q q q q', 'h h', 'q q h', 'h q q', 'q rq q rq', 'e e q h', 'q e e q q', 'w'], bars: 4, tempo: 70 } },
+  valse: { title: 'Rythme à 3 temps', ex: { kind: 'rhythm', title: 'Valse', patterns: ['h q', 'q q q', 'h.', 'q h'], bars: 4, tempo: 80, beats: 3 } },
+  oreille: { title: 'Jouer d’oreille', ex: { kind: 'ear', title: 'Oreille', pool: ['C4', 'D4', 'E4', 'F4', 'G4'], length: 3, rounds: 6 } },
+  nuances: { title: 'Doux, moyen, fort', ex: { kind: 'dynamics', title: 'Nuances', levels: ['p', 'mf', 'f'], rounds: 10 } },
+}
 
 const RANGES: { id: string; label: string; notes: string[] }[] = [
   { id: 'sol-1', label: 'Clé de sol : Do4 → Do5', notes: ['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5'] },
@@ -19,7 +28,7 @@ export function PracticePage({ sub }: { sub?: string }) {
   const [run, setRun] = useState(0)
 
   const finish = (acc: number, d?: { correct: number; total: number }) => {
-    recordExercise({ accuracy: acc })
+    recordExercise({ accuracy: acc, kind: sub && EXTRA[sub] ? EXTRA[sub].ex.kind : sub === 'touches' ? 'keys' : 'reading', challengeScore: sub === 'defi' ? d?.correct : undefined })
     setResult({ acc, correct: d?.correct ?? 0, total: d?.total ?? 0 })
   }
   const again = () => {
@@ -46,13 +55,14 @@ export function PracticePage({ sub }: { sub?: string }) {
     if (sub === 'adaptatif') return <NoteReading key={run} pool={pool} rounds={20} onFinish={finish} />
     if (sub === 'defi') return <NoteReading key={run} pool={pool} durationSec={60} onFinish={finish} />
     if (sub === 'touches') return <KeyFinder key={run} targets={['C', 'D', 'E', 'F', 'G', 'A', 'B'] as Letter[]} rounds={20} onFinish={(a) => finish(a)} />
+    if (sub && EXTRA[sub]) return <ExerciseView key={run} ex={EXTRA[sub].ex} onFinish={finish} />
     const range = RANGES.find((r) => r.id === sub)
     if (range) return <NoteReading key={run} pool={range.notes} rounds={20} onFinish={finish} />
     return null
   }
 
   if (sub) {
-    const title = sub === 'adaptatif' ? 'Lecture adaptée à ton niveau' : sub === 'defi' ? 'Défi 60 secondes' : sub === 'touches' ? 'Trouver les touches' : RANGES.find((r) => r.id === sub)?.label
+    const title = sub === 'adaptatif' ? 'Lecture adaptée à ton niveau' : sub === 'defi' ? 'Défi 60 secondes' : sub === 'touches' ? 'Trouver les touches' : EXTRA[sub]?.title ?? RANGES.find((r) => r.id === sub)?.label
     return (
       <div className="page">
         <p className="crumbs"><a href="#/entrainement">← Entraînement</a></p>
@@ -85,6 +95,22 @@ export function PracticePage({ sub }: { sub?: string }) {
         <button className="card tile" onClick={() => go('/entrainement/touches')}>
           <h2>🎹 Trouver les touches</h2>
           <p className="muted">Repérer les 7 notes sur le clavier, sans partition.</p>
+        </button>
+        <button className="card tile" onClick={() => go('/entrainement/rythme')}>
+          <h2>🥁 Rythme</h2>
+          <p className="muted">Tape des rythmes sur n’importe quelle touche, avec le métronome. Une nouvelle suite à chaque fois.</p>
+        </button>
+        <button className="card tile" onClick={() => go('/entrainement/valse')}>
+          <h2>💃 Rythme à 3 temps</h2>
+          <p className="muted">Des rythmes de valse : UN-deux-trois.</p>
+        </button>
+        <button className="card tile" onClick={() => go('/entrainement/oreille')}>
+          <h2>👂 Jouer d’oreille</h2>
+          <p className="muted">Écoute 3 notes, rejoue-les. Comme un perroquet musicien !</p>
+        </button>
+        <button className="card tile" onClick={() => go('/entrainement/nuances')}>
+          <h2>🎚️ Nuances</h2>
+          <p className="muted">Joue doux, moyen ou fort : ton piano MIDI mesure ta force de frappe.</p>
         </button>
       </div>
       <h2>Lecture libre</h2>

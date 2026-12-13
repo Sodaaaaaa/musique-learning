@@ -1,6 +1,7 @@
 import { ALL_LESSONS } from '../data/curriculum'
 import { noteLabel, noteToMidi } from '../music/notes'
 import { level, sessionsInWeek, useStore, weekStart } from '../store'
+import { BADGES, dayStreak } from '../data/badges'
 
 const WEEK = 7 * 24 * 3600_000
 
@@ -26,7 +27,24 @@ export function ProgressPage() {
         <div className="card stat"><span className="num">{totalMin}</span>minutes de pratique</div>
         <div className="card stat"><span className="num">{lessonsDone}/{ALL_LESSONS.length}</span>leçons réussies</div>
         <div className="card stat"><span className="num">{level(s.xp).lvl}</span>niveau ({s.xp} XP)</div>
+        <div className="card stat"><span className="num">🔥 {dayStreak(s)}</span>jour{dayStreak(s) > 1 ? 's' : ''} d’affilée</div>
       </div>
+
+      <section className="card">
+        <h2>Mes autocollants <span className="muted small">{Object.keys(s.badges ?? {}).length}/{BADGES.length}</span></h2>
+        <div className="badges">
+          {BADGES.map((b) => {
+            const got = s.badges?.[b.id]
+            return (
+              <div key={b.id} className={`badge ${got ? 'got' : ''}`} title={got ? `Obtenu le ${new Date(got).toLocaleDateString('fr-FR')}` : b.how}>
+                <span className="badge-emoji">{got ? b.emoji : '🔒'}</span>
+                <strong>{b.title}</strong>
+                <span className="muted small">{got ? new Date(got).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : b.how}</span>
+              </div>
+            )
+          })}
+        </div>
+      </section>
 
       <section className="card">
         <h2>Sessions par semaine</h2>

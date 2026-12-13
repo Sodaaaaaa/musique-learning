@@ -22,6 +22,13 @@ interface StepNote {
   midi: number
   staffIdx: number
   el: SVGGElement | null
+  finger?: string
+}
+interface RecNote {
+  midi: number
+  t: number
+  vel: number
+  dur?: number
 }
 interface Step {
   measure: number
@@ -36,6 +43,8 @@ interface Props {
   initialHands?: Hands
   initialTempoPct?: number
   lockMode?: boolean
+  /** Exercice de rythme : n'importe quelle touche compte, seul le moment de l'appui est jugé. */
+  rhythmOnly?: boolean
   onFinish?: (r: PlayResult) => void
 }
 
@@ -52,7 +61,7 @@ function colorEl(el: SVGGElement | null, color: string) {
   })
 }
 
-export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = 'both', initialTempoPct = 100, lockMode, onFinish }: Props) {
+export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = 'both', initialTempoPct = 100, lockMode, rhythmOnly, onFinish }: Props) {
   const { settings } = useStore()
   const scoreRef = useRef<HTMLDivElement>(null)
   const osmdRef = useRef<OpenSheetMusicDisplay | null>(null)
@@ -66,7 +75,7 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
   const [tempoPct, setTempoPct] = useState(initialTempoPct)
   const [metronome, setMetronome] = useState(true)
   const [autoOther, setAutoOther] = useState(true)
-  const [showNames, setShowNames] = useState(true)
+  const [showNames, setShowNames] = useState(!rhythmOnly)
   const [optionsOpen, setOptionsOpen] = useState(false)
   const [showHints, setShowHints] = useState(true)
   const [fingerings, setFingerings] = useState(true)
@@ -79,6 +88,10 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
   const [, setTick] = useState(0)
   const [marks, setMarks] = useState<Record<number, KeyMark>>({})
   const [result, setResult] = useState<PlayResult | null>(null)
+  const [fingerMarks, setFingerMarks] = useState<Record<number, string>>({})
+  const [ramp, setRamp] = useState(false)
+  const [feedback, setFeedback] = useState<{ weak: number[]; timingMs: number | null; rampMsg?: string } | null>(null)
+  const [recording, setRecording] = useState<RecNote[]>([])
 
   // État du moteur, hors rendu React.
   const run = useRef({
@@ -103,6 +116,10 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
     raf: 0,
     timer: 0,
     listen: false,
+    errByMeasure: new Map<number, number>(),
+    deltas: [] as number[],
+    rec: [] as RecNote[],
+    recT0: 0,
   })
   const cfg = useRef({ mode, hands, tempoPct, metronome, autoOther, loopOn, loopFrom, loopTo, baseTempo })
   cfg.current = { mode, hands, tempoPct, metronome, autoOther, loopOn, loopFrom, loopTo, baseTempo }
@@ -142,7 +159,7 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
         } catch {
           el = null
         }
-        notes.push({ midi, staffIdx: staff.ParentInstrument.Staves.indexOf(staff), el })
+        notes.push({ midi, staffIdx: staff.ParentInstrument.Staves.indexOf(staff), el, finger: n.Fingering?.value || undefined })
       }
       steps.push({ measure: c.Iterator.CurrentMeasureIndex, time: c.Iterator.CurrentEnrolledTimestamp.RealValue, notes })
       c.next()
@@ -321,13 +338,24 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
   }
 
   const updateHints = () => {
-    if (!showHintsRef.current) return setMarks({})
+    if (!showHintsRef.current || rhythmOnly) {
+      setFingerMarks({})
+      return setMarks({})
+    }
     const m: Record<number, KeyMark> = {}
+    const f: Record<number, string> = {}
     run.current.pending.forEach((p) => (m[p] = 'hint'))
+    // Doigt à utiliser, affiché sur la touche (tiré des doigtés de la partition)
+    const step = stepsRef.current[run.current.i]
+    if (step) for (const n of step.notes) if (run.current.pending.has(n.midi) && n.finger) f[n.midi] = n.finger
     setMarks(m)
+    setFingerMarks(f)
   }
   const showHintsRef = useRef(showHints)
   showHintsRef.current = showHints
+  const rampRef = useRef(ramp)
+  rampRef.current = ramp
+  const addErr = (measure: number) => run.current.errByMeasure.set(measure, (run.current.errByMeasure.get(measure) ?? 0) + 1)
 
   const flashBad = (midi: number) => {
     setMarks((m) => ({ ...m, [midi]: 'bad' }))
@@ -341,6 +369,7 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
     window.clearTimeout(r.timer)
     r.pending = new Set()
     setMarks({})
+    setFingerMarks({})
     if (r.status !== 'loading' && r.status !== 'error') setRunStatus('idle')
   }
 
@@ -348,7 +377,12 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
     stop()
     resetColors()
     setResult(null)
+    setFeedback(null)
     const r = run.current
+    r.errByMeasure = new Map()
+    r.deltas = []
+    r.rec = []
+    r.recT0 = audioNow()
     const [a, b] = computeRange()
     const osmd = osmdRef.current!
     const ts = osmd.Sheet.SourceMeasures[0]?.ActiveTimeSignature
@@ -380,6 +414,20 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
     setResult(res)
     setRunStatus('done')
     if (res.accuracy >= 0.8) successSound()
+    // Retour détaillé : mesures où ça coince, régularité, tempo progressif
+    const weak = [...r.errByMeasure.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([m]) => m + 1)
+    const timingMs = r.deltas.length >= 4 ? Math.round((r.deltas.reduce((a, b) => a + b, 0) / r.deltas.length) * 1000) : null
+    let rampMsg: string | undefined
+    if (cfg.current.mode === 'tempo' && rampRef.current) {
+      if (res.accuracy >= 0.9 && cfg.current.tempoPct < 120) {
+        const next = Math.min(120, cfg.current.tempoPct + 5)
+        setTempoPct(next)
+        cfg.current.tempoPct = next
+        rampMsg = `Réussi : tempo augmenté à ${next} %.`
+      } else if (res.accuracy < 0.9) rampMsg = 'Encore un passage à ce tempo avant d’accélérer.'
+    }
+    setFeedback({ weak, timingMs, rampMsg })
+    setRecording([...r.rec])
     if (cfg.current.loopOn) {
       r.timer = window.setTimeout(() => start(), 1500)
     } else {
@@ -438,6 +486,7 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
         for (const n of stepsRef.current[r.missIdx].notes.filter(isUser)) {
           if (!hit.has(n.midi)) {
             r.missed++
+            addErr(stepsRef.current[r.missIdx].measure)
             colorEl(n.el, BAD)
           }
         }
@@ -475,9 +524,18 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
 
   // ---------- Entrée piano ----------
   useNoteInput((e) => {
-    if (e.type !== 'on') return
     const r = run.current
     if (r.listen) return
+    // Enregistrement de l'interprétation (pour la réécouter)
+    if (r.status === 'playing' || r.status === 'countin') {
+      const t = audioNow() - r.recT0
+      if (e.type === 'on') r.rec.push({ midi: e.midi, t, vel: e.velocity })
+      else {
+        const open = [...r.rec].reverse().find((n) => n.midi === e.midi && n.dur === undefined)
+        if (open) open.dur = Math.max(0.08, t - open.t)
+      }
+    }
+    if (e.type !== 'on') return
     if (r.status === 'playing' && cfg.current.mode === 'wait') {
       const step = stepsRef.current[r.i]
       if (r.pending.has(e.midi)) {
@@ -489,6 +547,7 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
         else updateHints()
       } else if (!step.notes.some((n) => n.midi === e.midi)) {
         r.wrong++
+        addErr(step.measure)
         recordNote(null, false)
         flashBad(e.midi)
       }
@@ -499,21 +558,43 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
       for (let j = Math.max(r.start, r.missIdx); j <= r.end && T(j) <= now + w; j++) {
         if (Math.abs(now - T(j)) > w) continue
         const hit = r.hit.get(j) ?? new Set<number>()
-        const target = stepsRef.current[j].notes.find((n) => isUser(n) && n.midi === e.midi && !hit.has(n.midi))
+        const target = stepsRef.current[j].notes.find((n) => isUser(n) && (rhythmOnly || n.midi === e.midi) && !hit.has(n.midi))
         if (target) {
-          hit.add(e.midi)
+          hit.add(target.midi)
           r.hit.set(j, hit)
           r.correct++
+          r.deltas.push(now - T(j))
           recordNote(null, true)
-          stepsRef.current[j].notes.filter((n) => n.midi === e.midi).forEach((n) => colorEl(n.el, GOOD))
+          colorEl(target.el, GOOD)
+          if (!rhythmOnly) stepsRef.current[j].notes.filter((n) => n.midi === e.midi).forEach((n) => colorEl(n.el, GOOD))
           return
         }
       }
       r.wrong++
+      // Faute rattachée à la mesure la plus proche dans le temps
+      let near = Math.max(r.start, Math.min(r.end, r.missIdx))
+      for (let j = r.start; j <= r.end; j++) if (Math.abs(T(j) - now) < Math.abs(T(near) - now)) near = j
+      addErr(stepsRef.current[near].measure)
       recordNote(null, false)
       flashBad(e.midi)
     }
   })
+
+  const replay = () => {
+    const base = audioNow() + 0.15
+    const first = recording[0]?.t ?? 0
+    for (const n of recording) playNote(n.midi, n.dur ?? 0.4, base + n.t - first, Math.max(0.25, n.vel))
+  }
+  const workOn = (m: number) => {
+    setLoopFrom(m)
+    setLoopTo(Math.min(measureCount, m + 1))
+    setLoopOn(true)
+    setTempoPct((p) => Math.max(50, p - 15))
+    setOptionsOpen(true)
+    resetColors()
+    setResult(null)
+    setFeedback(null)
+  }
 
   const running = status === 'playing' || status === 'countin' || status === 'listening'
   const r = run.current
@@ -542,11 +623,11 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
             <button className={mode === 'tempo' ? 'on' : ''} onClick={() => setMode('tempo')} disabled={running}>Tempo</button>
           </div>
         )}
-        <div className="group seg" role="radiogroup" aria-label="Mains">
+        {!rhythmOnly && <div className="group seg" role="radiogroup" aria-label="Mains">
           <button className={hands === 'left' ? 'on' : ''} onClick={() => setHands('left')} disabled={running}><span className="hide-xs">Main </span>gauche</button>
           <button className={hands === 'both' ? 'on' : ''} onClick={() => setHands('both')} disabled={running}><span className="hide-xs">Deux mains</span><span className="show-xs">2 mains</span></button>
           <button className={hands === 'right' ? 'on' : ''} onClick={() => setHands('right')} disabled={running}><span className="hide-xs">Main </span>droite</button>
-        </div>
+        </div>}
         <label className="group tempo">
           Tempo {effectiveTempo}
           <input type="range" min={30} max={120} step={5} value={tempoPct} onChange={(e) => setTempoPct(Number(e.target.value))} disabled={running} />
@@ -557,11 +638,12 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
         </button>
       </div>
       <div className={`player-toolbar small ${optionsOpen ? 'open' : ''}`}>
-        <label><input type="checkbox" checked={showNames} onChange={(e) => setShowNames(e.target.checked)} /> Noms des notes</label>
-        <label><input type="checkbox" checked={showHints} onChange={(e) => { setShowHints(e.target.checked); if (!e.target.checked) setMarks({}) }} /> Touches à jouer</label>
-        <label><input type="checkbox" checked={fingerings} onChange={(e) => setFingerings(e.target.checked)} disabled={running} /> Doigtés</label>
+        {!rhythmOnly && <label><input type="checkbox" checked={showNames} onChange={(e) => setShowNames(e.target.checked)} /> Noms des notes</label>}
+        {!rhythmOnly && <label><input type="checkbox" checked={showHints} onChange={(e) => { setShowHints(e.target.checked); if (!e.target.checked) setMarks({}) }} /> Touches à jouer</label>}
+        {!rhythmOnly && <label><input type="checkbox" checked={fingerings} onChange={(e) => setFingerings(e.target.checked)} disabled={running} /> Doigtés</label>}
         <label><input type="checkbox" checked={metronome} onChange={(e) => setMetronome(e.target.checked)} /> Métronome</label>
-        <label><input type="checkbox" checked={autoOther} onChange={(e) => setAutoOther(e.target.checked)} /> L’appli joue l’autre main</label>
+        <label title="Après chaque passage réussi à 90 % ou plus en mode tempo, le tempo monte de 5 %"><input type="checkbox" checked={ramp} onChange={(e) => setRamp(e.target.checked)} /> Tempo progressif</label>
+        {!rhythmOnly && <label><input type="checkbox" checked={autoOther} onChange={(e) => setAutoOther(e.target.checked)} /> L’appli joue l’autre main</label>}
         <label>
           <input type="checkbox" checked={loopOn} onChange={(e) => setLoopOn(e.target.checked)} disabled={running} /> Boucle mesures
           <input type="number" min={1} max={measureCount} value={loopFrom} onChange={(e) => setLoopFrom(Number(e.target.value))} disabled={running || !loopOn} />
@@ -575,7 +657,7 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
       {status === 'error' && <p className="error">Impossible de lire cette partition : {error}</p>}
 
       <div className="player-status">
-        {status === 'countin' && <span className="pill">Prépare-toi… 1, 2, 3, 4</span>}
+        {status === 'countin' && <span className="pill">Prépare-toi… {Array.from({ length: r.beats }, (_, k) => k + 1).join(', ')}</span>}
         {(status === 'playing' || status === 'countin') && (
           <span className="pill">
             ✅ {r.correct} &nbsp; ❌ {r.wrong}
@@ -593,9 +675,27 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
             </span>
           </div>
         )}
+        {status === 'done' && feedback && (
+          <div className="feedback">
+            {feedback.rampMsg && <p className="small">🚀 {feedback.rampMsg}</p>}
+            {feedback.timingMs !== null && Math.abs(feedback.timingMs) >= 60 && (
+              <p className="small">⏱ Tu joues en moyenne <strong>{Math.abs(feedback.timingMs)} ms {feedback.timingMs > 0 ? 'en retard' : 'en avance'}</strong> : {feedback.timingMs > 0 ? 'anticipe un peu, écoute le clic du métronome.' : 'patiente jusqu’au clic, ne te précipite pas.'}</p>
+            )}
+            {feedback.timingMs !== null && Math.abs(feedback.timingMs) < 60 && <p className="small">⏱ Bien dans le temps 👌</p>}
+            {feedback.weak.length > 0 && !loopOn && (
+              <p className="small">
+                🎯 Ça coince surtout mesure{feedback.weak.length > 1 ? 's' : ''} <strong>{feedback.weak.join(', ')}</strong>.{' '}
+                <button className="link" onClick={() => workOn(feedback.weak[0])}>Travailler la mesure {feedback.weak[0]} en boucle, plus lentement →</button>
+              </p>
+            )}
+            {recording.length > 0 && (
+              <button className="btn small" onClick={replay}>🎧 Réécouter ma version</button>
+            )}
+          </div>
+        )}
       </div>
 
-      <Piano from={range[0]} to={range[1]} marks={marks} />
+      <Piano from={range[0]} to={range[1]} marks={marks} fingers={fingerMarks} />
     </div>
   )
 }
