@@ -1,6 +1,6 @@
 // Connexion avec un compte GitHub (OAuth via Supabase).
 import { useSyncExternalStore } from 'react'
-import type { Session } from '@supabase/supabase-js'
+import type { EmailOtpType, Session } from '@supabase/supabase-js'
 import { setUid, supabase } from './supabase'
 import { startSync, stopSync } from './sync'
 
@@ -52,11 +52,27 @@ export function initAuth() {
     // Ne pas appeler Supabase directement dans ce callback (recommandation de la lib).
     setTimeout(() => apply(session), 0)
   })
-  void supabase.auth.getSession().then(({ data }) => {
+  void (async () => {
+    // Lien reçu par e-mail (?token_hash=…&type=…) : il marche dans n'importe quel navigateur,
+    // contrairement au lien PKCE qui exige le navigateur d'où la demande est partie.
+    const params = new URLSearchParams(location.search)
+    const tokenHash = params.get('token_hash')
+    if (tokenHash) {
+      const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: (params.get('type') ?? 'email') as EmailOtpType })
+      if (error) console.warn('Lien de connexion invalide ou expiré', error.message)
+    }
+    const { data } = await supabase.auth.getSession()
     apply(data.session)
-    // Nettoie le ?code=… laissé par le retour d'OAuth.
-    if (location.search.includes('code=')) history.replaceState(null, '', location.pathname + location.hash)
-  })
+    // Nettoie l'adresse (?code=… ou ?token_hash=…).
+    if (location.search) history.replaceState(null, '', location.pathname + location.hash)
+  })()
+}
+
+/** Connexion avec le code reçu par e-mail (pratique si l'e-mail est lu sur un autre appareil). */
+export async function verifyEmailCode(email: string, code: string): Promise<string | null> {
+  if (!supabase) return 'Synchro non configurée'
+  const { error } = await supabase.auth.verifyOtp({ email, token: code, type: 'email' })
+  return error ? error.message : null
 }
 
 export async function signInWithGitHub() {

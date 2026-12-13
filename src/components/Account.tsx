@@ -1,6 +1,6 @@
 // Bouton de compte (en-tête) et carte « Compte & synchro » (réglages).
 import { useState } from 'react'
-import { signInWithEmail, signInWithGitHub, signOut, useAuth } from '../cloud/auth'
+import { signInWithEmail, signInWithGitHub, signOut, useAuth, verifyEmailCode } from '../cloud/auth'
 import { useSyncStatus } from '../cloud/sync'
 
 export function AccountButton() {
@@ -63,15 +63,39 @@ export function AccountCard() {
 
 function EmailLogin() {
   const [email, setEmail] = useState('')
-  const [state, setState] = useState<{ kind: 'idle' | 'sending' | 'sent' } | { kind: 'error'; message: string }>({ kind: 'idle' })
+  const [code, setCode] = useState('')
+  const [state, setState] = useState<{ kind: 'idle' | 'sending' | 'sent' | 'checking' } | { kind: 'error'; message: string; sent: boolean }>({ kind: 'idle' })
+  const sent = state.kind === 'sent' || state.kind === 'checking' || (state.kind === 'error' && state.sent)
   const send = async (e: React.FormEvent) => {
     e.preventDefault()
     setState({ kind: 'sending' })
     const err = await signInWithEmail(email.trim())
-    setState(err ? { kind: 'error', message: err } : { kind: 'sent' })
+    setState(err ? { kind: 'error', message: err, sent: false } : { kind: 'sent' })
   }
-  if (state.kind === 'sent')
-    return <p>📬 Lien envoyé à <strong>{email}</strong>. Ouvre-le <strong>dans ce même navigateur</strong> pour te connecter.</p>
+  const check = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setState({ kind: 'checking' })
+    const err = await verifyEmailCode(email.trim(), code.replace(/\s/g, ''))
+    if (err) setState({ kind: 'error', message: 'Code incorrect ou expiré.', sent: true })
+  }
+  if (sent)
+    return (
+      <>
+        <p>
+          📬 E-mail envoyé à <strong>{email}</strong>. Clique sur le lien (depuis n’importe quel appareil) ou saisis ici le code reçu :
+        </p>
+        <form className="actions" onSubmit={check}>
+          <input type="text" inputMode="numeric" autoComplete="one-time-code" placeholder="123456" value={code} onChange={(e) => setCode(e.target.value)} />
+          <button className="btn primary" disabled={state.kind === 'checking' || code.trim().length < 6}>
+            {state.kind === 'checking' ? 'Vérification…' : 'Valider le code'}
+          </button>
+          <button type="button" className="btn" onClick={() => setState({ kind: 'idle' })}>
+            Changer d’adresse
+          </button>
+        </form>
+        {state.kind === 'error' && <p className="error small">{state.message}</p>}
+      </>
+    )
   return (
     <form className="actions" onSubmit={send}>
       <input type="email" required placeholder="ton@email.fr" value={email} onChange={(e) => setEmail(e.target.value)} />

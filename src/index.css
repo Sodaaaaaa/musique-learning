@@ -175,5 +175,5 @@ main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 60px; }
 .form label { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .form label.check { justify-content: flex-start; }
 .form input[type='number'], .form select { padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border); font: inherit; }
-.actions input[type='email'] { flex: 1; min-width: 220px; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border); font: inherit; }
+.actions input[type='email'], .actions input[inputmode='numeric'] { flex: 1; min-width: 220px; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border); font: inherit; }
 .piece .level { font-size: 0.75rem; font-weight: 700; color: var(--accent); text-transform: uppercase; }

@@ -1,0 +1,15 @@
+<!--
+  Modèle d'e-mail de connexion (Supabase > Authentication > Emails > Templates).
+  À coller dans « Magic Link » ET dans « Confirm signup » (premier envoi à une nouvelle adresse).
+  Le lien marche dans n'importe quel navigateur ; le code permet de se connecter sur un autre appareil.
+-->
+<h2>Connexion à Partition 🎹</h2>
+<p>Clique sur ce bouton pour te connecter, depuis n'importe quel appareil :</p>
+<p>
+  <a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=email"
+     style="display:inline-block;padding:12px 20px;border-radius:10px;background:#4f46e5;color:#fff;text-decoration:none;font-weight:600">
+    Me connecter
+  </a>
+</p>
+<p>Ou saisis ce code dans l'app : <strong style="font-size:22px;letter-spacing:4px">{{ .Token }}</strong></p>
+<p style="color:#888;font-size:13px">Le lien et le code expirent au bout d'une heure. Si tu n'as rien demandé, ignore cet e-mail.</p>

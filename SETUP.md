@@ -32,7 +32,11 @@ L'adresse du site sera : `https://TON-PSEUDO.github.io/musique-learning/`
 ### Par e-mail (marche tout de suite)
 
 Rien à faire de plus : le fournisseur **Email** est actif par défaut dans Supabase.
-Dans l'app, Réglages → « Recevoir un lien de connexion ». Ouvre le lien reçu **dans le même navigateur**.
+Dans l'app, Réglages → « Recevoir un lien de connexion ».
+
+Pour que le lien marche **dans n'importe quel navigateur** (et pour recevoir un code à saisir) :
+**Authentication → Emails → Templates** → dans **Magic Link** puis **Confirm signup**, remplace le contenu par celui de
+`supabase/email-template.html` et enregistre. Sans ce changement, le lien doit être ouvert dans le navigateur d'où la demande est partie.
 Le service d'e-mail intégré de Supabase est limité (quelques e-mails par heure, et seulement vers les adresses des membres du projet) : largement suffisant pour un usage perso.
 
 ### Avec GitHub (facultatif, 5 min)
