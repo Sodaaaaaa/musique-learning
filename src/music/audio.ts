@@ -110,10 +110,30 @@ function startSample(midi: number, velocity: number, when: number): Voice | null
   const src = ac.createBufferSource()
   src.buffer = s[1]
   src.playbackRate.value = Math.pow(2, (midi - s[0]) / 12)
+  const v = Math.min(1, Math.max(0, velocity))
   const gain = ac.createGain()
   // Courbe de toucher : les notes douces restent audibles, les fortes sonnent plus.
-  gain.gain.value = 0.15 + 0.85 * Math.pow(Math.min(1, Math.max(0, velocity)), 1.4)
-  src.connect(gain).connect(out())
+  gain.gain.value = 0.15 + 0.85 * Math.pow(v, 1.4)
+  // Brillance : sur un vrai piano, frapper fort ne rend pas seulement plus fort, mais plus clair.
+  // Un filtre passe-bas s'ouvre avec la force de frappe (doux = feutré, fort = brillant),
+  // puis se referme un peu pendant que la note s'éteint, comme les harmoniques aigus d'une corde.
+  // Deux filtres en série (pente raide, sans résonance : Q = -3 dB) ; réglages mesurés pour que
+  // une note douce garde ~2,5× moins d'aigus qu'une note forte, avec une progression continue.
+  const fund = freq(midi)
+  const nyq = ac.sampleRate / 2 - 100
+  const attackCut = Math.min(nyq, fund * (1.8 + 40 * Math.pow(v, 1.7)) + 300 * v)
+  const sustainCut = Math.min(attackCut, fund * (1.5 + 12 * Math.pow(v, 1.7)) + 150 * v)
+  let node: AudioNode = src
+  for (let k = 0; k < 2; k++) {
+    const filter = ac.createBiquadFilter()
+    filter.type = 'lowpass'
+    filter.Q.value = -3
+    filter.frequency.setValueAtTime(attackCut, when)
+    filter.frequency.setTargetAtTime(sustainCut, when + 0.05, 0.8)
+    node.connect(filter)
+    node = filter
+  }
+  node.connect(gain).connect(out())
   src.start(when)
   return { src, gain }
 }
