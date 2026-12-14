@@ -56,13 +56,24 @@ export function initPianoNav() {
     if (e.down) press('main')
   })
   onCommand((c) => press(c))
-  window.addEventListener('keydown', (e) => {
-    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
-    const c: PianoCommand | null = e.key === 'Enter' ? 'main' : e.key === 'Escape' ? 'back' : null
-    if (!c) return
-    const t = document.activeElement as HTMLElement | null
-    // Un bouton, un lien ou un champ qui a le focus gère déjà Entrée lui-même.
-    if (c === 'main' && t && t !== document.body && /^(BUTTON|A|INPUT|SELECT|TEXTAREA)$/.test(t.tagName)) return
-    if (press(c)) e.preventDefault()
-  })
+  // Clavier d'ordinateur : Entrée / Espace = Suivant, Échap / ⌫ = Retour, ↑ = Écouter, ↓ = Passer.
+  // (←/→ changent l'octave et les lettres jouent des notes.)
+  const KEYS: Record<string, PianoCommand> = { Enter: 'main', ' ': 'main', Escape: 'back', Backspace: 'back', ArrowUp: 'listen', ArrowDown: 'skip' }
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
+      const c = KEYS[e.key]
+      if (!c) return
+      const t = document.activeElement as HTMLElement | null
+      if (t && (/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName) || t.isContentEditable)) return
+      // On prend la main même si un bouton a le focus (sinon Entrée recliquerait le dernier bouton cliqué).
+      if (press(c)) {
+        e.preventDefault()
+        e.stopPropagation()
+        t?.blur?.()
+      }
+    },
+    { capture: true },
+  )
 }

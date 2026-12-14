@@ -693,6 +693,27 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
     r.raf = requestAnimationFrame(tick)
   }
 
+  // Lancement : une note jouée (ou Jouer / pédale / Entrée) → 3, 2, 1 → c'est parti.
+  // En tempo, le décompte du métronome fait office de 3, 2, 1.
+  const [countdown, setCountdown] = useState<number | null>(null)
+  const countdownRef = useRef<number | null>(null)
+  countdownRef.current = countdown
+  const cdTimer = useRef(0)
+  const cancelCountdown = () => {
+    clearTimeout(cdTimer.current)
+    setCountdown(null)
+  }
+  useEffect(() => () => clearTimeout(cdTimer.current), [])
+  function launch() {
+    if (!stepsRef.current.length || countdownRef.current !== null) return
+    if (cfg.current.mode === 'tempo') return start()
+    const stepDown = (n: number) => {
+      setCountdown(n)
+      cdTimer.current = window.setTimeout(() => (n > 1 ? stepDown(n - 1) : (setCountdown(null), start())), 650)
+    }
+    stepDown(3)
+  }
+
   function start() {
     if (!stepsRef.current.length) return
     if (cfg.current.mode === 'tempo') return startTimed(false)
@@ -768,6 +789,12 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
   useNoteInput((e) => {
     const r = run.current
     if (r.listen) return
+    // Avant de commencer : n'importe quelle note lance le 3, 2, 1 (elle ne compte pas comme une note jouée).
+    if (e.type === 'on' && r.status === 'idle' && countdownRef.current === null) {
+      launch()
+      return
+    }
+    if (countdownRef.current !== null) return
     // Enregistrement de l'interprétation (pour la réécouter)
     if (r.status === 'playing' || r.status === 'countin') {
       const t = audioNow() - r.recT0
@@ -868,19 +895,20 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
   // (une fausse note en mode attente l'affiche avec la touche à jouer et son nom).
   const pianoBase = pianoOpen ?? (settings.screenPiano === 'always' || !hasMidi)
   const helping = !pianoBase && status === 'playing' && mode === 'wait' && r.stepWrong.has(r.i)
-  usePedalNavBlock(running)
+  const busy = running || countdown !== null
+  usePedalNavBlock(busy)
   const showPiano = !printed && !rhythmOnly && (pianoBase || helping)
 
   return (
     <div className="player">
       <div className="player-toolbar">
         <div className="group">
-          {!running ? (
-            <button className="btn primary" data-pedal data-back={status === 'done' ? '' : undefined} onClick={start} disabled={status === 'loading' || status === 'error'}>
+          {!busy ? (
+            <button className="btn primary" data-pedal data-back={status === 'done' ? '' : undefined} onClick={launch} disabled={status === 'loading' || status === 'error'}>
               ▶ {status === 'done' ? 'Rejouer' : 'Jouer'}
             </button>
           ) : (
-            <button className="btn" data-back onClick={() => { stop(); resetColors() }}>
+            <button className="btn" data-back onClick={() => { cancelCountdown(); stop(); resetColors() }}>
               ■ Arrêter
             </button>
           )}
@@ -889,11 +917,11 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
           </button>
         </div>
         <span className="player-summary">{summary}</span>
-        <button className={`btn small settings-toggle ${optionsOpen ? 'on' : ''}`} onClick={() => setOptionsOpen((o) => !o)} aria-expanded={optionsOpen} disabled={running}>
+        <button className={`btn small settings-toggle ${optionsOpen ? 'on' : ''}`} onClick={() => setOptionsOpen((o) => !o)} aria-expanded={optionsOpen} disabled={busy}>
           ⚙️ Réglages {optionsOpen ? '▴' : '▾'}
         </button>
       </div>
-      {optionsOpen && !running && (
+      {optionsOpen && !busy && (
         <div className="player-settings">
           <div className="row">
             {!lockMode && !printed && (
@@ -939,7 +967,14 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
           <button className="link" onClick={() => window.print()}>🖨 Imprimer cette partition</button>
         </p>
       )}
-      <div className={`score ${showNames && !printed ? 'with-names' : ''} ${printed ? 'printed' : ''}`} ref={scoreRef} />
+      <div className="score-wrap">
+        <div className={`score ${showNames && !printed ? 'with-names' : ''} ${printed ? 'printed' : ''}`} ref={scoreRef} />
+        {status === 'idle' && countdown === null && (
+          <div className="start-hint" aria-live="polite">🎹 Joue une note pour commencer</div>
+        )}
+        {countdown !== null && <div className="countdown" key={countdown}>{countdown}</div>}
+        {status === 'countin' && <div className="countdown small">Écoute le décompte…</div>}
+      </div>
       {status === 'loading' && <p className="muted">Chargement de la partition…</p>}
       {status === 'error' && <p className="error">Impossible de lire cette partition : {error}</p>}
 
