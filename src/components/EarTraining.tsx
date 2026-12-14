@@ -16,19 +16,41 @@ interface Props {
 
 const REF = 60 // Do central
 
-function makeSeq(pool: number[], length: number, prev: number[] | null): number[] {
-  for (let tries = 0; tries < 10; tries++) {
-    const seq = Array.from({ length }, () => pool[Math.floor(Math.random() * pool.length)])
-    if (!prev || seq.join() !== prev.join()) return seq
+/** Toutes les manches d'avance : vraiment au hasard (une note peut revenir), mais équilibré
+ *  (chaque note autant de fois, à une près) et jamais 3 fois la même suite d'affilée. */
+function makeRounds(pool: number[], length: number, rounds: number): number[][] {
+  const rnd = (n: number) => Math.floor(Math.random() * n)
+  if (length === 1) {
+    for (let tries = 0; tries < 50; tries++) {
+      const off = rnd(pool.length)
+      const bag = Array.from({ length: rounds }, (_, k) => pool[(k + off) % pool.length])
+      // Mélange de Fisher-Yates
+      for (let i = bag.length - 1; i > 0; i--) {
+        const j = rnd(i + 1)
+        ;[bag[i], bag[j]] = [bag[j], bag[i]]
+      }
+      const strictAlternation = pool.length === 2 && bag.every((m, i) => i === 0 || m !== bag[i - 1])
+      const tripled = bag.some((m, i) => i >= 2 && m === bag[i - 1] && m === bag[i - 2])
+      if (!tripled && !strictAlternation) return bag.map((m) => [m])
+    }
   }
-  return Array.from({ length }, () => pool[Math.floor(Math.random() * pool.length)])
+  const out: number[][] = []
+  for (let r = 0; r < rounds; r++) {
+    let seq: number[]
+    do seq = Array.from({ length }, () => pool[rnd(pool.length)])
+    while (out.length >= 2 && seq.join() === out[r - 1].join() && seq.join() === out[r - 2].join())
+    out.push(seq)
+  }
+  return out
 }
 
 export function EarTraining({ pool, length, rounds, onFinish }: Props) {
   const { settings } = useStore()
   const midis = pool.map(noteToMidi)
   const [round, setRound] = useState(0)
-  const [seq, setSeq] = useState(() => makeSeq(midis, length, null))
+  const [all] = useState(() => makeRounds(midis, length, rounds))
+  const seq = all[round]
+  const [refMsg, setRefMsg] = useState(false)
   const [pos, setPos] = useState(0) // note attendue dans la séquence
   const [errors, setErrors] = useState(0)
   const [firstTry, setFirstTry] = useState(0)
@@ -45,14 +67,20 @@ export function EarTraining({ pool, length, rounds, onFinish }: Props) {
 
   // Joue la séquence à chaque nouvelle manche
   useEffect(() => {
-    const id = window.setTimeout(() => play(seq), 400)
+    const id = window.setTimeout(() => play(all[round]), 400)
     return () => window.clearTimeout(id)
-  }, [seq, play])
+  }, [round, play]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useNoteInput((e) => {
     if (e.type !== 'on' || lock.current || finished.current) return
     const target = seq[pos]
+    // Le Do n'est que le repère : on ne le compte pas comme une erreur, on le rappelle.
+    if (e.midi === REF && target !== REF) {
+      setRefMsg(true)
+      return
+    }
     if (e.midi === target) {
+      setRefMsg(false)
       setMarks((m) => ({ ...m, [target]: 'good' }))
       if (pos + 1 < seq.length) {
         setPos(pos + 1)
@@ -73,8 +101,8 @@ export function EarTraining({ pool, length, rounds, onFinish }: Props) {
           return
         }
         setRound(round + 1)
-        setSeq(makeSeq(midis, length, seq))
         setPos(0)
+        setRefMsg(false)
         setErrors(0)
         setMarks({})
         setReveal(false)
@@ -103,8 +131,15 @@ export function EarTraining({ pool, length, rounds, onFinish }: Props) {
         <span className="pill">{round + 1} / {rounds}</span>
         <span className="pill">✅ {firstTry} du premier coup</span>
       </div>
-      <p className="ask">👂 Écoute, puis rejoue {length > 1 ? `les ${length} notes` : 'la note'}</p>
-      <p className="muted">D’abord le <strong>Do</strong> (repère), puis {length > 1 ? 'les notes à retrouver' : 'la note à retrouver'}{length > 1 ? ` · note ${pos + 1}/${length}` : ''}</p>
+      <p className="ask">👂 Do… puis {length > 1 ? `${length} notes mystère` : 'une note mystère'}</p>
+      <p className="ear-steps">
+        <span className="ear-ref">Do <small>repère</small></span>
+        {seq.map((_, k) => (
+          <span key={k} className={`ear-q ${k < pos ? 'done' : k === pos ? 'on' : ''}`}>{k < pos ? midiLabel(seq[k], settings.notation) : '?'}</span>
+        ))}
+      </p>
+      <p className="muted">Ne rejoue pas le Do : joue seulement {length > 1 ? 'les notes qui suivent, dans l’ordre' : 'la note qui suit'}.</p>
+      {refMsg && <p className="small warn-text">Ça, c’est le Do de départ (le repère). Joue la note qui vient <strong>après</strong>.</p>}
       <div className="actions" style={{ justifyContent: 'center' }}>
         <button data-listen className="btn" onClick={() => play(seq)}>🔊 Réécouter</button>
       </div>

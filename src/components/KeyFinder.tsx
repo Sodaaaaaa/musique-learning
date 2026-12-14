@@ -25,6 +25,9 @@ export function KeyFinder({ targets, rounds, onFinish }: Props) {
   const [errors, setErrors] = useState(0)
   const [marks, setMarks] = useState<Record<number, KeyMark>>({})
   const lock = useRef(false)
+  // La touche trouvée à la manche précédente : on en demande une autre (sinon on rejoue la même sans chercher).
+  const [prevKey, setPrevKey] = useState<number | null>(null)
+  const [sameMsg, setSameMsg] = useState(false)
 
   const allOf = (letter: Letter, mark: KeyMark) => {
     const m: Record<number, KeyMark> = {}
@@ -34,7 +37,13 @@ export function KeyFinder({ targets, rounds, onFinish }: Props) {
 
   useNoteInput((e) => {
     if (e.type !== 'on' || lock.current) return
+    if (midiLetter(e.midi) === target && e.midi === prevKey) {
+      setSameMsg(true)
+      return
+    }
     if (midiLetter(e.midi) === target) {
+      setSameMsg(false)
+      setPrevKey(e.midi)
       recordNote(null, errors === 0)
       const nf = firstTry + (errors === 0 ? 1 : 0)
       const nd = done + 1
@@ -63,8 +72,10 @@ export function KeyFinder({ targets, rounds, onFinish }: Props) {
       <span className="pill">{done} / {rounds}</span>
       <p className="ask">
         Joue un <strong>{noteLabel(target, settings.notation)}</strong>
+        {prevKey !== null && midiLetter(prevKey) === target && <> … <strong>un autre</strong> que le dernier</>}
       </p>
-      <p className="muted">{errors > 0 ? 'Les bonnes touches sont en jaune.' : 'N’importe lequel sur le clavier.'}</p>
+      <p className="muted">{errors > 0 ? 'Les bonnes touches sont en jaune.' : prevKey !== null && midiLetter(prevKey) === target ? 'Pas la même touche que tout à l’heure : cherche plus haut ou plus bas.' : 'N’importe lequel sur le clavier.'}</p>
+      {sameMsg && <p className="small warn-text">C’est le même {noteLabel(target, settings.notation)} que la dernière fois : trouve-en un autre !</p>}
       <AssistPiano from={48} to={83} marks={marks} labels={errors > 0} help={errors > 0} />
     </div>
   )

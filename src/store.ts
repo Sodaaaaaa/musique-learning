@@ -393,13 +393,16 @@ export function recordLesson(id: string, accuracy: number) {
 }
 
 // ---------- Quiz de révision ----------
-const QUIZ_INTERVALS = [2, 5, 12, 30, 75, 180]
+// Écarts (en jours) entre deux révisions réussies : de plus en plus longs.
+const QUIZ_INTERVALS = [1, 2, 5, 12, 30, 75, 180]
 const DAY_MS = 86_400_000
-/** Prochaine révision d'une leçon réussie (par défaut : 2 jours après l'avoir faite). */
+/** Prochaine révision d'une leçon réussie (par défaut : dès le lendemain du jour où on l'a faite). */
 export function lessonReviewOf(s: State, id: string) {
   const done = s.lessons[id]
   if (!done || done.stars < 1) return null
-  return s.lessonReview?.[id] ?? { interval: 0, due: done.completedAt + 2 * DAY_MS }
+  const d = new Date(done.completedAt)
+  const nextDay = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime()
+  return s.lessonReview?.[id] ?? { interval: 0, due: nextDay }
 }
 /** Leçons dont le quiz de révision est à faire, les plus en retard d'abord. */
 export function dueLessons(s: State, hasQuiz: (id: string) => boolean, now = Date.now()): string[] {
@@ -416,18 +419,29 @@ export function quizLessonsFor(s: State, max = 3): string[] {
   return [...done].sort(() => Math.random() - 0.5).slice(0, max)
 }
 /** Résultat d'un quiz : par leçon, la part de bonnes réponses. */
+function scheduleReview(s: State, id: string, ok: boolean) {
+  const cur = lessonReviewOf(s, id)
+  if (!cur) return
+  const idx = QUIZ_INTERVALS.indexOf(cur.interval)
+  const interval = ok ? QUIZ_INTERVALS[Math.min(QUIZ_INTERVALS.length - 1, idx + 1)] : 1
+  s.lessonReview = { ...s.lessonReview, [id]: { interval, due: Date.now() + interval * DAY_MS, failed: !ok || undefined } }
+}
 export function recordQuiz(results: Record<string, number>) {
   mutate((s) => {
     markPracticeDay(s)
-    for (const [id, acc] of Object.entries(results)) {
-      const cur = lessonReviewOf(s, id)
-      if (!cur) continue
-      const ok = acc >= 0.75
-      const idx = QUIZ_INTERVALS.indexOf(cur.interval)
-      const interval = ok ? QUIZ_INTERVALS[Math.min(QUIZ_INTERVALS.length - 1, idx + 1)] : 1
-      s.lessonReview = { ...s.lessonReview, [id]: { interval, due: Date.now() + interval * DAY_MS, failed: !ok || undefined } }
-    }
+    for (const [id, acc] of Object.entries(results)) scheduleReview(s, id, acc >= 0.75)
     bump(s, 'quiz')
+  })
+}
+/** Révision d'une leçon par ses exercices (en séance) : réussie à 70 % ou plus du premier coup,
+ *  elle revient plus tard ; ratée, elle revient demain, explications comprises. */
+export function recordLessonReview(id: string, accuracy: number) {
+  mutate((s) => {
+    markPracticeDay(s)
+    const prev = s.lessons[id]
+    if (prev) s.lessons[id] = { ...prev, best: Math.max(prev.best, accuracy), stars: Math.max(prev.stars, starsFor(accuracy)) }
+    s.xp += 5
+    scheduleReview(s, id, accuracy >= 0.7)
   })
 }
 

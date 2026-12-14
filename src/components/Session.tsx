@@ -27,7 +27,8 @@ export function extendWithPlan(minutes: number, addTime = true) {
   if (!a) return
   if (addTime) extendSession(minutes)
   if (!a.plan || (a.step ?? 0) >= a.plan.length) {
-    const extra = buildPlan(s, minutes, s.sessions.length + (a.step ?? 0) + 1).filter((it) => !(it.kind === 'tip' && it.label === 'Avant de commencer'))
+    // On continue la séance du jour : rien de ce qui a déjà été fait (révisions, échauffement, mêmes exercices).
+    const extra = buildPlan(s, minutes, s.sessions.length + (a.step ?? 0) + 1, a.plan ?? [])
     appendPlan(extra)
   }
 }

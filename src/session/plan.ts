@@ -1,7 +1,7 @@
 // Composition automatique d'une séance selon la durée choisie.
 // Une séance contient toujours au moins une leçon et au moins un exercice, plus des conseils :
 //   conseil d'installation → échauffement → leçon(s) → (conseil) → exercices de révision → conseil de fin.
-import { ALL_LESSONS, lessonById, type Exercise } from '../data/curriculum'
+import { ALL_LESSONS, lessonById, type Exercise, type Lesson } from '../data/curriculum'
 import { pieceById } from '../data/pieces'
 import { pickTip, type TipCategory } from '../data/tips'
 import type { Letter } from '../music/notes'
@@ -9,6 +9,7 @@ import { sightLevelFor } from '../music/sightreading'
 import { LEVELS, isDue, masteryLevel, nextStep, targetHands } from '../data/mastery'
 import { dueLessons, type State } from '../store'
 import { hasQuiz } from '../data/quizzes'
+import { needsFullLesson, reviewExercises } from './review'
 
 export type PlanItem =
   | { kind: 'tip'; tipId: string; minutes: number; label: string }
@@ -38,6 +39,12 @@ export function exerciseMinutes(ex: Exercise): number {
   if (ex.kind === 'quiz') return Math.max(1.5, Math.round(ex.count * 0.35 * 2) / 2)
   if (ex.kind === 'dynamics') return Math.max(1, Math.round((ex.rounds * 5) / 60 * 2) / 2)
   return pieceMinutes(ex.pieceId)
+}
+
+/** Durée d'une révision de leçon : ses exercices de révision, ou la leçon entière si elle doit être refaite. */
+export function reviewMinutes(l: Lesson, s: State): number {
+  if (needsFullLesson(l, s)) return l.minutes
+  return Math.max(1, reviewExercises(l, s).reduce((t, e) => t + exerciseMinutes(e), 0.5))
 }
 
 // ---- Ce que l'élève connaît ----
@@ -224,8 +231,14 @@ const genChallenge: ExGen = (k) => {
 const exKey = (ex: Exercise) => (ex.kind === 'piece' ? `piece:${ex.pieceId}` : ex.kind === 'reading' && ex.durationSec ? 'defi' : ex.kind)
 
 // ---- Composition ----
-export function buildPlan(s: State, minutes: number, seed = s.sessions.length): PlanItem[] {
+/**
+ * `after` : la séance est prolongée, voici ce qui a déjà été fait. On continue simplement :
+ * pas de nouvelle installation, d'échauffement, de quiz ni de révisions (déjà faits aujourd'hui),
+ * et pas les mêmes exercices ni les mêmes morceaux : on avance dans le parcours et on s'exerce.
+ */
+export function buildPlan(s: State, minutes: number, seed = s.sessions.length, after: PlanItem[] = []): PlanItem[] {
   const plan: PlanItem[] = []
+  const cont = after.length > 0
   const usedTips: string[] = []
   const tip = (cats: TipCategory[], label: string, k: number) => {
     const t = pickTip(cats, seed * 3 + k, usedTips)
@@ -238,11 +251,13 @@ export function buildPlan(s: State, minutes: number, seed = s.sessions.length): 
   let remaining = minutes
 
   // 1. Installation
-  tip(['posture', 'bras'], 'Avant de commencer', 0)
-  remaining -= 0.5
+  if (!cont) {
+    tip(['posture', 'bras'], 'Avant de commencer', 0)
+    remaining -= 0.5
+  }
 
   // 2. Échauffement (seulement avec ce qui est déjà acquis)
-  if (minutes >= 10 && done.length) {
+  if (!cont && minutes >= 10 && done.length) {
     const warm = before.notes.size >= 2 ? genReading(before, s, 1.5, seed) : genKeys(before, s, 1, seed) ?? genPiece(before, s, 2.5, seed)
     if (warm) {
       plan.push({ ...warm, why: 'Échauffement : on réveille les doigts et les yeux.' })
@@ -250,9 +265,25 @@ export function buildPlan(s: State, minutes: number, seed = s.sessions.length): 
     }
   }
 
-  // 2 bis. Quiz de révision : les leçons dont c'est le moment (répétition espacée), pour ne pas oublier.
-  const dueQuiz = dueLessons(s, hasQuiz)
-  if (dueQuiz.length && minutes >= 10) {
+  // 2 bis. Révisions espacées des leçons dont c'est le moment (les ratées d'abord) :
+  //  - quelques-unes par leurs exercices (sans réexplication, sauf si ça coince) ;
+  //  - les autres par un quiz joué au piano.
+  const hasEx = (id: string) => (lessonById(id)?.exercises.length ?? 0) > 0
+  const due = dueLessons(s, () => true).sort((a, b) => Number(!!s.lessonReview?.[b]?.failed) - Number(!!s.lessonReview?.[a]?.failed))
+  const maxExReviews = cont || minutes < 10 ? 0 : minutes < 20 ? 1 : minutes < 45 ? 2 : 3
+  const exReviews: string[] = []
+  for (const id of due) {
+    if (exReviews.length >= maxExReviews) break
+    const l = lessonById(id)
+    if (!l || !hasEx(id)) continue
+    const m = reviewMinutes(l, s)
+    if (m > remaining * 0.4) continue
+    exReviews.push(id)
+    plan.push({ kind: 'lesson', lessonId: id, minutes: m, review: true })
+    remaining -= m
+  }
+  const dueQuiz = due.filter((id) => hasQuiz(id) && !exReviews.includes(id))
+  if (!cont && dueQuiz.length && minutes >= 10) {
     const ids = dueQuiz.slice(0, minutes >= 30 ? 4 : 3)
     const ex: Exercise = { kind: 'quiz', title: 'Quiz de révision', lessonIds: ids, count: minutes >= 30 ? 8 : 6, howto: 'On répond en jouant : la note demandée, ou Do / Ré / Mi / Fa pour choisir la réponse 1 / 2 / 3 / 4.' }
     const item: PlanItem = { kind: 'exercise', ex, minutes: exerciseMinutes(ex), why: `Pour ne pas oublier : ${dueQuiz.length} leçon${dueQuiz.length > 1 ? 's' : ''} à réviser.` }
@@ -274,17 +305,20 @@ export function buildPlan(s: State, minutes: number, seed = s.sessions.length): 
   )
   const known = [...done]
   const gens: ExGen[] = [genReading, genPiece, genSight, genRhythm, genKeys, genEar, ...(minutes >= 20 ? [genChallenge] : [])]
-  // Nombre maximum de chaque type d'exercice dans une séance (évite les répétitions).
-  const caps: Record<string, number> = { reading: minutes >= 45 ? 4 : minutes >= 30 ? 3 : 2, keys: before.notes.size < 2 ? 2 : 1, defi: 1, rhythm: minutes >= 30 ? 2 : 1, ear: 1, sight: minutes >= 30 ? 2 : 1 }
+  // Nombre maximum de chaque type d'exercice dans une séance (évite les répétitions),
+  // en comptant ce qui a déjà été fait si la séance est prolongée.
+  const total = minutes + after.reduce((t, p) => t + p.minutes, 0)
+  const caps: Record<string, number> = { reading: total >= 45 ? 4 : total >= 30 ? 3 : 2, keys: before.notes.size < 2 ? 2 : 1, defi: 1, rhythm: total >= 30 ? 2 : 1, ear: total >= 40 ? 2 : 1, sight: total >= 30 ? 2 : 1 }
   const counts: Record<string, number> = {}
-  for (const p of plan) if (p.kind === 'exercise') counts[exKey(p.ex)] = (counts[exKey(p.ex)] ?? 0) + 1
+  for (const p of [...after, ...plan]) if (p.kind === 'exercise') counts[exKey(p.ex)] = (counts[exKey(p.ex)] ?? 0) + 1
   let lessonsAdded = 0
   let g = seed % gens.length
-  let lastType = ''
+  const lastEx = [...after].reverse().find((p) => p.kind === 'exercise')
+  let lastType = lastEx?.kind === 'exercise' ? (exKey(lastEx.ex).startsWith('piece:') ? 'piece' : exKey(lastEx.ex)) : ''
   let pauseDone = minutes < 15
 
   // Prochaine leçon : la suivante du parcours, ou (parcours fini) une leçon à revoir parmi les moins réussies.
-  const inPlan = (id: string) => plan.some((p) => p.kind === 'lesson' && p.lessonId === id)
+  const inPlan = (id: string) => [...after, ...plan].some((p) => p.kind === 'lesson' && p.lessonId === id)
   const reviewIds = new Set<string>()
   const nextLessonId = (): string | undefined => {
     const fresh = todo[lessonsAdded - reviewIds.size]
@@ -306,15 +340,16 @@ export function buildPlan(s: State, minutes: number, seed = s.sessions.length): 
     const l = lessonById(id)!
     const review = !todo.includes(id)
     if (review) reviewIds.add(id)
-    plan.push({ kind: 'lesson', lessonId: id, minutes: l.minutes, review })
+    const m = review ? reviewMinutes(l, s) : l.minutes
+    plan.push({ kind: 'lesson', lessonId: id, minutes: m, review })
     known.push(id)
-    remaining -= l.minutes
+    remaining -= m
     lessonsAdded++
     return true
   }
   // Morceaux déjà travaillés dans une leçon de cette séance : pas besoin de les rejouer juste après.
   const inLessonPieces = () =>
-    new Set(plan.flatMap((p) => (p.kind === 'lesson' ? (lessonById(p.lessonId)?.exercises ?? []).flatMap((e) => (e.kind === 'piece' ? [e.pieceId] : [])) : [])))
+    new Set([...after, ...plan].flatMap((p) => (p.kind === 'lesson' ? (lessonById(p.lessonId)?.exercises ?? []).flatMap((e) => (e.kind === 'piece' ? [e.pieceId] : [])) : [])))
   const addExercise = (force: boolean, allowLessonPieces = false): boolean => {
     const k = knowledgeOf(known)
     const skip = allowLessonPieces ? new Set<string>() : inLessonPieces()

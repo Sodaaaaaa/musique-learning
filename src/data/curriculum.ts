@@ -163,7 +163,7 @@ export const CURRICULUM: Unit[] = [
         ],
         exercises: [
           { kind: 'keys', title: 'Do, Ré ou Mi ?', targets: ['C', 'D', 'E'], rounds: 10, howto: 'Cherche toujours le groupe de 2 noires en premier, puis choisis gauche, milieu ou droite.' },
-          { kind: 'ear', title: 'À l’oreille : Ré ou Mi ?', pool: ['D4', 'E4'], length: 1, rounds: 6, howto: 'L’appli joue le **Do**, puis une autre note : **Ré** (la voisine, tout près) ou **Mi** (un peu plus haut). Retrouve-la au clavier.' },
+          { kind: 'ear', title: 'À l’oreille : Ré ou Mi ?', pool: ['D4', 'E4'], length: 1, rounds: 6, howto: 'L’appli joue le **Do** (le repère), puis une **note mystère** : **Ré** (la voisine, tout près) ou **Mi** (un peu plus haut). Ne rejoue pas le Do : joue **seulement la note mystère**.' },
         ],
         recap: ['Do – Ré – Mi entourent les 2 noires.', 'Ré est entre les deux noires.', 'Plus une note est loin du Do, plus l’écart s’entend.'],
         tipId: 'eyes',

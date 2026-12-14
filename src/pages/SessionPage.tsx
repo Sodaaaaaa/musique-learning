@@ -117,7 +117,7 @@ export function SessionPage() {
     body = lesson ? (
       <>
         <h2 className="step-title">{item.review ? 'Révision · ' : 'Leçon · '}{lesson.title}</h2>
-        <LessonRunner key={`${step}-${lesson.id}`} lesson={lesson} onDone={(acc) => completePlanStep(acc)} doneLabel="Étape suivante →" />
+        <LessonRunner key={`${step}-${lesson.id}`} lesson={lesson} review={item.review} onDone={(acc) => completePlanStep(acc)} doneLabel="Étape suivante →" />
       </>
     ) : null
   } else {
