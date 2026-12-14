@@ -1,6 +1,7 @@
 // Carte « Quêtes du jour » de l'accueil.
 import { MAX_JOKERS, questById } from '../data/quests'
-import { todayDaily, useStore } from '../store'
+import { dueLessons, todayDaily, useStore } from '../store'
+import { hasQuiz } from '../data/quizzes'
 
 export function QuestsCard() {
   const s = useStore()
@@ -15,7 +16,7 @@ export function QuestsCard() {
       </h2>
       <ul>
         {quests.map((q) => {
-          const v = Math.min(q.target, d[q.metric])
+          const v = Math.min(q.target, d[q.metric] ?? 0)
           const ok = d.done.includes(q.id)
           return (
             <li key={q.id} className={ok ? 'ok' : ''}>
@@ -29,6 +30,12 @@ export function QuestsCard() {
           )
         })}
       </ul>
+      {(() => {
+        const n = dueLessons(s, hasQuiz).length
+        return n > 0 ? (
+          <a className="quiz-due" href="#/entrainement/quiz">❓ {n} leçon{n > 1 ? 's' : ''} à réviser : petit quiz →</a>
+        ) : null
+      })()}
       <p className="small muted jokers" title="Si tu rates un jour, un joker protège ta série de jours d’affilée">
         {Array.from({ length: MAX_JOKERS }, (_, i) => (
           <span key={i} className={i < jokers ? 'joker on' : 'joker'}>🧊</span>

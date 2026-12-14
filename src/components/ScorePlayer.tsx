@@ -7,11 +7,12 @@ import { isPedalDown, onPedal, pedalDetected, usePedal, type PedalEvent } from '
 import { useNoteInput } from '../music/input'
 import { extractPedalMarks } from '../music/musicxml'
 import { midiLabel } from '../music/notes'
-import { recordNote, recordPieceRun, recordPieceRunPedal, starsFor, updateSettings, useStore } from '../store'
+import { getState, recordNote, recordPieceRun, recordPieceRunPedal, starsFor, updateSettings, useStore } from '../store'
 import { Piano, type KeyMark } from './Piano'
 import { Stars } from './Stars'
 import { TimingChart, type Hit } from './TimingChart'
 import { celebrate } from '../ui/celebrate'
+import { JUDGES, JUDGE_LABEL, emptyCounts, fmtScore, judgeTiming, scoreCard, type Judge, type ScoreCard } from '../music/scoring'
 
 export type Hands = 'both' | 'right' | 'left'
 export type PlayMode = 'wait' | 'tempo'
@@ -32,6 +33,10 @@ export interface PlayResult {
   errByMeasure: Record<number, number>
   timingMs: number | null
   sec: number
+  /** Score façon osu!mania (sur 1 000 000), jugements, combo, rang. */
+  card: ScoreCard
+  /** Record personnel battu (null : pas de morceau suivi). */
+  record: { prev: number | null; beaten: boolean } | null
 }
 
 interface StepNote {
@@ -121,6 +126,7 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
   const [feedback, setFeedback] = useState<{ weak: number[]; timingMs: number | null; rampMsg?: string } | null>(null)
   const [recording, setRecording] = useState<RecNote[]>([])
   const [timingLog, setTimingLog] = useState<Hit[]>([])
+  const [judge, setJudge] = useState<{ j: Judge; id: number } | null>(null)
   const [pedalFb, setPedalFb] = useState<{ ok: number; total: number; misses: number[]; detected: boolean } | null>(null)
   const pedalDown = usePedal()
   // Indications de pédale de la partition (morceaux du parcours ou partitions importées).
@@ -160,6 +166,10 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
     validT: new Map<number, number>(),
     startedAt: 0,
     hitLog: [] as Hit[],
+    counts: emptyCounts(),
+    combo: 0,
+    maxCombo: 0,
+    stepWrong: new Set<number>(),
   })
   const cfg = useRef({ mode, hands, tempoPct, metronome, autoOther, loopOn, loopFrom, loopTo, baseTempo, printed })
   cfg.current = { mode, hands, tempoPct, metronome, autoOther, loopOn, loopFrom, loopTo, baseTempo, printed }
@@ -412,6 +422,19 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
   showHintsRef.current = showHints
   const rampRef = useRef(ramp)
   rampRef.current = ramp
+  const judgeNote = (j: Judge) => {
+    const r = run.current
+    r.counts[j]++
+    if (j === 'miss') r.combo = 0
+    else {
+      r.combo++
+      r.maxCombo = Math.max(r.maxCombo, r.combo)
+    }
+    setJudge((p) => ({ j, id: (p?.id ?? 0) + 1 }))
+  }
+  const breakCombo = () => {
+    run.current.combo = 0
+  }
   const addErr = (measure: number) => run.current.errByMeasure.set(measure, (run.current.errByMeasure.get(measure) ?? 0) + 1)
 
   const flashBad = (midi: number) => {
@@ -447,6 +470,11 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
     r.validT = new Map()
     r.startedAt = performance.now()
     r.hitLog = []
+    r.counts = emptyCounts()
+    r.combo = 0
+    r.maxCombo = 0
+    r.stepWrong = new Set()
+    setJudge(null)
     setTimingLog([])
     deferred.current = []
     if (cfg.current.printed) scoreRef.current?.scrollTo({ top: 0 })
@@ -491,7 +519,13 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
     const lastM = steps[steps.length - 1]?.measure ?? 0
     const whole = r.start === 0 && r.end === steps.length - 1
     const sec_: [number, number] | undefined = whole ? undefined : [steps[r.start].measure + 1, steps[r.end].measure + 1]
+    const card = scoreCard({ ...r.counts }, r.wrong, r.maxCombo)
+    const recKey = `${cfg.current.printed ? 'printed' : cfg.current.mode}|${playedHands}|${cfg.current.tempoPct}`
+    const prevBest = pieceId && whole ? (getState().mastery?.[pieceId]?.bestScore?.[recKey] ?? null) : null
+    const record = pieceId && whole && !rhythmOnly ? { prev: prevBest, beaten: card.score > (prevBest ?? 0) && card.score > 0 } : null
     const res: PlayResult = {
+      card,
+      record,
       accuracy: denom ? r.correct / denom : 0,
       correct: r.correct,
       wrong: r.wrong,
@@ -515,7 +549,7 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
     if (pieceId && !rhythmOnly && r.correct + r.wrong + r.missed >= 4) {
       recordPieceRun(
         pieceId,
-        { t: runT, acc: +res.accuracy.toFixed(3), mode: res.mode, hands: res.hands, tempoPct: res.tempoPct, printed: res.printed || undefined, section: res.section, sec: Math.round(sec), timingMs: timing ?? undefined },
+        { t: runT, acc: +res.accuracy.toFixed(3), score: card.score, rank: card.rank, scoreKey: recKey, mode: res.mode, hands: res.hands, tempoPct: res.tempoPct, printed: res.printed || undefined, section: res.section, sec: Math.round(sec), timingMs: timing ?? undefined },
         errs,
         target,
         lastM + 1,
@@ -536,7 +570,11 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
     }
     setFeedback({ weak, timingMs, rampMsg })
     if (cfg.current.mode === 'tempo') setTimingLog([...r.hitLog])
-    if (res.accuracy >= 0.95 && !cfg.current.loopOn && r.correct >= 6) celebrate('small', res.accuracy === 1 ? 'Sans faute !' : `${Math.round(res.accuracy * 100)} % — superbe !`, res.accuracy === 1 ? '🌟' : '👏')
+    // Fête : toujours pour un sans-faute ; au-dessus de 95 % seulement si c'est un nouveau record.
+    if (!cfg.current.loopOn && r.correct >= 6) {
+      if (r.wrong === 0 && r.missed === 0) celebrate('big', card.rank === 'SS' ? 'Sans faute, rang SS !' : 'Sans faute !', '🌟')
+      else if (res.accuracy >= 0.95 && record?.beaten) celebrate('small', `Nouveau record : ${fmtScore(card.score)}`, '🏆')
+    }
     setRecording([...r.rec])
     // La pédale s'enfonce souvent juste après la note : on laisse le temps au dernier geste.
     if (pedalMarks.length) {
@@ -611,6 +649,7 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
         for (const n of stepsRef.current[r.missIdx].notes.filter(isUser)) {
           if (!hit.has(n.midi)) {
             r.missed++
+            judgeNote('miss')
             addErr(stepsRef.current[r.missIdx].measure)
             paint(n.el, BAD)
           }
@@ -734,12 +773,16 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
       if (r.pending.has(e.midi)) {
         r.pending.delete(e.midi)
         r.correct++
+        // Mode attente : juste du premier coup = MAX, après une fausse note sur le même accord = 100.
+        judgeNote(r.stepWrong.has(r.i) ? '100' : 'max')
         recordNote(null, true)
         step.notes.filter((n) => n.midi === e.midi && isUser(n)).forEach((n) => paint(n.el, GOOD))
         if (r.pending.size === 0) advance()
         else updateHints()
       } else if (!step.notes.some((n) => n.midi === e.midi)) {
         r.wrong++
+        r.stepWrong.add(r.i)
+        breakCombo()
         addErr(step.measure)
         recordNote(null, false)
         flashBad(e.midi)
@@ -759,6 +802,7 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
           const delta = now - T(j)
           r.deltas.push(delta)
           r.hitLog.push({ x: stepsRef.current[j].time - stepsRef.current[r.start].time, d: delta })
+          judgeNote(judgeTiming(delta))
           recordNote(null, true)
           // Juste mais décalé (plus de 90 ms) : orange plutôt que vert.
           const col = Math.abs(delta) > 0.09 ? LATE : GOOD
@@ -768,6 +812,7 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
         }
       }
       r.wrong++
+      breakCombo()
       // Faute rattachée à la mesure la plus proche dans le temps
       let near = Math.max(r.start, Math.min(r.end, r.missIdx))
       for (let j = r.start; j <= r.end; j++) if (Math.abs(T(j) - now) < Math.abs(T(near) - now)) near = j
@@ -888,8 +933,15 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
             {mode === 'tempo' && <> &nbsp; ⏭ {r.missed} ratées</>}
           </span>
         )}
+        {(status === 'playing' || status === 'countin') && !printed && !rhythmOnly && judge && (
+          <span className="live-judge" aria-hidden>
+            {judge && <span key={judge.id} className={`judge j-${judge.j}`}>{JUDGE_LABEL[judge.j]}</span>}
+            {r.combo >= 2 && <span className="combo">{r.combo}×</span>}
+          </span>
+        )}
         {status === 'playing' && printed && <span className="muted">Suis la partition des yeux, compte, continue quoi qu’il arrive.</span>}
         {status === 'playing' && mode === 'wait' && <span className="muted">Joue la note sous le curseur, la partition t’attend.</span>}
+        {status === 'done' && result && !rhythmOnly && <ScoreResult card={result.card} record={result.record} />}
         {status === 'done' && result && (
           <div className="result">
             <Stars n={starsFor(result.accuracy)} />
@@ -934,6 +986,28 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
         </div>
       )}
       {!printed && <Piano from={range[0]} to={range[1]} marks={marks} fingers={fingerMarks} />}
+    </div>
+  )
+}
+
+/** Écran de résultat façon osu!mania : rang, score sur 1 000 000, jugements, combo, record. */
+function ScoreResult({ card, record }: { card: ScoreCard; record: PlayResult['record'] }) {
+  return (
+    <div className="score-result">
+      <span className={`rank rank-${card.rank}`}>{card.rank}</span>
+      <div className="score-main">
+        <span className="score-num">{fmtScore(card.score)}</span>
+        <span className="small muted">
+          précision {(card.acc * 100).toFixed(2)} % · combo max {card.maxCombo}×
+          {record && (record.beaten ? <strong className="new-record"> · Nouveau record !</strong> : record.prev ? ` · record ${fmtScore(record.prev)}` : '')}
+        </span>
+        <span className="judges">
+          {JUDGES.map((j) => (
+            <span key={j} className={`jc j-${j}`}><b>{JUDGE_LABEL[j]}</b> {card.counts[j]}</span>
+          ))}
+          {card.wrong > 0 && <span className="jc j-wrong"><b>Fausses</b> {card.wrong}</span>}
+        </span>
+      </div>
     </div>
   )
 }

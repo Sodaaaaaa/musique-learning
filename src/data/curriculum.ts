@@ -17,6 +17,8 @@ export type Exercise =
   | { kind: 'ear'; title: string; pool: string[]; length: number; rounds: number; howto?: string }
   /** Pédale : la découvrir, puis changer la pédale juste après l'accord. */
   | { kind: 'pedal'; title: string; rounds: number; howto?: string }
+  /** Quiz de révision sur des leçons déjà faites (on répond en jouant). */
+  | { kind: 'quiz'; title: string; lessonIds: string[]; count: number; howto?: string }
   /** Nuances : jouer doux (p), moyen (mf) ou fort (f) avec la force de frappe du piano. */
   | { kind: 'dynamics'; title: string; levels: ('p' | 'mf' | 'f')[]; rounds: number; howto?: string }
 

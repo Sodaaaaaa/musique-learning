@@ -10,6 +10,7 @@ import { EarTraining } from './EarTraining'
 import { KeyFinder } from './KeyFinder'
 import { NoteReading } from './NoteReading'
 import { ScorePlayer } from './ScorePlayer'
+import { Quiz } from './Quiz'
 
 /** Construit une partition de rythme : mesures tirées au hasard, toutes sur la même note (Si, ligne du milieu). */
 export function rhythmPiece(patterns: string[], bars: number, tempo = 70, beats = 4, beatType = 4): PieceDef {
@@ -30,6 +31,7 @@ export function ExerciseView({ ex, onFinish }: { ex: Exercise; onFinish: (acc: n
   if (ex.kind === 'keys') return <KeyFinder targets={ex.targets} rounds={ex.rounds} onFinish={(a) => onFinish(a)} />
   if (ex.kind === 'reading') return <NoteReading pool={ex.pool} rounds={ex.durationSec ? undefined : (ex.rounds ?? 12)} durationSec={ex.durationSec} onFinish={onFinish} />
   if (ex.kind === 'ear') return <EarTraining pool={ex.pool} length={ex.length} rounds={ex.rounds} onFinish={(a) => onFinish(a)} />
+  if (ex.kind === 'quiz') return <Quiz lessonIds={ex.lessonIds} count={ex.count} onFinish={(a) => onFinish(a)} />
   if (ex.kind === 'pedal') return <PedalTrainer rounds={ex.rounds} onFinish={(a) => onFinish(a)} />
   if (ex.kind === 'dynamics') return <Dynamics levels={ex.levels} rounds={ex.rounds} onFinish={(a) => onFinish(a)} />
   if (ex.kind === 'rhythm') {

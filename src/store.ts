@@ -9,6 +9,7 @@ import type { PlanItem } from './session/plan'
 import { BADGES, todayKey } from './data/badges'
 import { LEVELS, applyRun, masteryLevel, type Hands, type PieceMastery, type PieceRun } from './data/mastery'
 import { celebrate } from './ui/celebrate'
+import { hasQuiz } from './data/quizzes'
 import { MAX_JOKERS, emptyDaily, questById, questsFor, type Daily, type DailyMetric } from './data/quests'
 
 export interface SessionRecord {
@@ -82,6 +83,8 @@ export interface State {
   /** Jokers de série (gagnés avec les quêtes) et jours sauvés par un joker. */
   jokers?: number
   frozenDays?: string[]
+  /** Révisions des leçons par quiz (répétition espacée) ; failed = quiz raté, leçon à revoir. */
+  lessonReview?: Record<string, { interval: number; due: number; failed?: boolean }>
 }
 
 const KEY = 'musique-learning:v1'
@@ -205,14 +208,15 @@ export function todayDaily(s: State): Daily {
   return s.daily?.day === todayKey() ? s.daily : emptyDaily(todayKey(), questsFor(s, todayKey()).map((q) => q.id))
 }
 const bump = (s: State, metric: DailyMetric, n = 1) => {
-  dailyOf(s)[metric] += n
+  const d = dailyOf(s)
+  d[metric] = (d[metric] ?? 0) + n
 }
 function checkQuests(s: State) {
   const d = s.daily
   if (!d || d.day !== todayKey()) return
   for (const id of d.quests) {
     const q = questById(id)
-    if (!q || d.done.includes(id) || d[q.metric] < q.target) continue
+    if (!q || d.done.includes(id) || (d[q.metric] ?? 0) < q.target) continue
     d.done = [...d.done, id]
     s.xp += 20
     if (d.done.length < d.quests.length) celebrate('small', `Quête accomplie : ${q.label.toLowerCase()} (+20 XP)`, q.emoji)
@@ -383,6 +387,45 @@ export function recordLesson(id: string, accuracy: number) {
       best: Math.max(prev?.best ?? 0, accuracy),
       completedAt: Date.now(),
     }
+  })
+}
+
+// ---------- Quiz de révision ----------
+const QUIZ_INTERVALS = [2, 5, 12, 30, 75, 180]
+const DAY_MS = 86_400_000
+/** Prochaine révision d'une leçon réussie (par défaut : 2 jours après l'avoir faite). */
+export function lessonReviewOf(s: State, id: string) {
+  const done = s.lessons[id]
+  if (!done || done.stars < 1) return null
+  return s.lessonReview?.[id] ?? { interval: 0, due: done.completedAt + 2 * DAY_MS }
+}
+/** Leçons dont le quiz de révision est à faire, les plus en retard d'abord. */
+export function dueLessons(s: State, hasQuiz: (id: string) => boolean, now = Date.now()): string[] {
+  return ALL_LESSONS.map((l) => ({ id: l.id, r: lessonReviewOf(s, l.id) }))
+    .filter((x) => x.r && x.r.due <= now && hasQuiz(x.id))
+    .sort((a, b) => a.r!.due - b.r!.due)
+    .map((x) => x.id)
+}
+/** Leçons pour un quiz : celles à réviser d'abord, sinon des leçons déjà faites au hasard. */
+export function quizLessonsFor(s: State, max = 3): string[] {
+  const due = dueLessons(s, hasQuiz)
+  if (due.length) return due.slice(0, max)
+  const done = ALL_LESSONS.filter((l) => (s.lessons[l.id]?.stars ?? 0) >= 1 && hasQuiz(l.id)).map((l) => l.id)
+  return [...done].sort(() => Math.random() - 0.5).slice(0, max)
+}
+/** Résultat d'un quiz : par leçon, la part de bonnes réponses. */
+export function recordQuiz(results: Record<string, number>) {
+  mutate((s) => {
+    markPracticeDay(s)
+    for (const [id, acc] of Object.entries(results)) {
+      const cur = lessonReviewOf(s, id)
+      if (!cur) continue
+      const ok = acc >= 0.75
+      const idx = QUIZ_INTERVALS.indexOf(cur.interval)
+      const interval = ok ? QUIZ_INTERVALS[Math.min(QUIZ_INTERVALS.length - 1, idx + 1)] : 1
+      s.lessonReview = { ...s.lessonReview, [id]: { interval, due: Date.now() + interval * DAY_MS, failed: !ok || undefined } }
+    }
+    bump(s, 'quiz')
   })
 }
 

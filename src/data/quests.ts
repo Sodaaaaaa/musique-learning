@@ -14,6 +14,7 @@ export interface Daily {
   sight: number
   rhythm: number
   ear: number
+  quiz: number
   /** Quêtes tirées pour ce jour (figées dès le matin). */
   quests: string[]
   done: string[]
@@ -41,6 +42,7 @@ export const QUESTS: Quest[] = [
   { id: 'tempo-1', emoji: '🚀', label: 'Réussis un morceau entier en mode tempo (85 % ou plus)', metric: 'tempoRuns', target: 1, available: (s) => done(s, 'l-rythme') },
   { id: 'sight-1', emoji: '👀', label: 'Fais un déchiffrage', metric: 'sight', target: 1, available: (s) => sightLevelFor((id) => done(s, id)) >= 1 },
   { id: 'rhythm-1', emoji: '🥁', label: 'Réussis un exercice de rythme', metric: 'rhythm', target: 1, available: (s) => knowsKind(s, 'rhythm') },
+  { id: 'quiz-1', emoji: '❓', label: 'Fais un quiz de révision', metric: 'quiz', target: 1, available: (s) => Object.values(s.lessons).filter((l) => l.stars >= 1).length >= 3 },
   { id: 'ear-1', emoji: '👂', label: 'Réussis un exercice d’oreille', metric: 'ear', target: 1, available: (s) => knowsKind(s, 'ear') },
 ]
 
@@ -66,6 +68,6 @@ export function questsFor(s: State, day: string): Quest[] {
   return picked
 }
 
-export const emptyDaily = (day: string, quests: string[]): Daily => ({ day, notes: 0, lessons: 0, sessions: 0, pieceRuns: 0, tempoRuns: 0, sight: 0, rhythm: 0, ear: 0, quests, done: [] })
+export const emptyDaily = (day: string, quests: string[]): Daily => ({ day, notes: 0, lessons: 0, sessions: 0, pieceRuns: 0, tempoRuns: 0, sight: 0, rhythm: 0, ear: 0, quiz: 0, quests, done: [] })
 export const questById = (id: string) => QUESTS.find((q) => q.id === id)
 export const MAX_JOKERS = 2

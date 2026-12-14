@@ -91,6 +91,11 @@ export function MasteryPanel({ pieceId, target, tempo, onStart }: { pieceId: str
             <div><strong>{m.days.length}</strong><span>jour{m.days.length > 1 ? 's' : ''}</span></div>
             <div><strong>{date(m.firstPlayed)}</strong><span>découvert le</span></div>
             <div><strong>{date(m.lastPlayed)}</strong><span>dernier passage</span></div>
+            {m.bestScore && Object.keys(m.bestScore).length > 0 && (() => {
+              const [k, v] = Object.entries(m.bestScore).sort((a, b) => b[1] - a[1])[0]
+              const [mode, hands, tempo] = k.split('|')
+              return <div className="record"><strong>{v.toLocaleString('fr-FR')}</strong><span>record ({mode === 'printed' ? 'papier' : mode === 'wait' ? 'attente' : 'tempo'}, {HANDS[hands as Hands]}, {tempo} %)</span></div>
+            })()}
             {due && <div className={due.startsWith('en retard') || due === 'aujourd’hui' ? 'due' : ''}><strong>{due}</strong><span>prochaine révision</span></div>}
           </div>
 

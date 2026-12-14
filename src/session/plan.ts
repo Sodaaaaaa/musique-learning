@@ -7,7 +7,8 @@ import { pickTip, type TipCategory } from '../data/tips'
 import type { Letter } from '../music/notes'
 import { sightLevelFor } from '../music/sightreading'
 import { LEVELS, isDue, masteryLevel, nextStep, targetHands } from '../data/mastery'
-import type { State } from '../store'
+import { dueLessons, type State } from '../store'
+import { hasQuiz } from '../data/quizzes'
 
 export type PlanItem =
   | { kind: 'tip'; tipId: string; minutes: number; label: string }
@@ -34,6 +35,7 @@ export function exerciseMinutes(ex: Exercise): number {
   if (ex.kind === 'ear') return Math.max(1, Math.round((ex.rounds * (6 + ex.length * 2)) / 60 * 2) / 2)
   if (ex.kind === 'sight') return ex.level >= 8 ? 3 : 2
   if (ex.kind === 'pedal') return 2
+  if (ex.kind === 'quiz') return Math.max(1.5, Math.round(ex.count * 0.35 * 2) / 2)
   if (ex.kind === 'dynamics') return Math.max(1, Math.round((ex.rounds * 5) / 60 * 2) / 2)
   return pieceMinutes(ex.pieceId)
 }
@@ -100,7 +102,8 @@ const genReading: ExGen = (k, s, budget) => {
 }
 
 const genKeys: ExGen = (k, _s, budget) => {
-  if (k.letters.size < 1) return null
+  // Utile au début ; une fois tout le clavier connu, la lecture et le déchiffrage prennent le relais.
+  if (k.letters.size < 1 || k.notes.size >= 16) return null
   const rounds = Math.min(16, Math.max(6, Math.round((budget * 60) / 6)))
   const ex: Exercise = { kind: 'keys', title: 'Trouver les touches', targets: [...k.letters], rounds, howto: 'Repère les groupes de 2 et 3 touches noires pour trouver chaque note.' }
   return { kind: 'exercise', ex, minutes: keysMinutes(rounds), why: 'Pour trouver les notes sur le clavier sans réfléchir.' }
@@ -163,7 +166,10 @@ const genPiece: ExGen = (k, s, budget, seed) => {
   if (review) return review
   if (!k.pieces.length) return null
   // On privilégie les morceaux les moins bien réussis.
-  const ranked = [...k.pieces].sort((a, b) => (s.pieces[a.pieceId]?.stars ?? 0) - (s.pieces[b.pieceId]?.stars ?? 0) || ((seed + a.pieceId.length) % 3) - 1)
+  // À égalité, les morceaux les plus récents du parcours (rejouer « Cinq doigts » n'apporte rien à un élève avancé).
+  const recent = k.pieces.slice(-12)
+  const age = (id: string) => recent.length - 1 - recent.findIndex((p) => p.pieceId === id)
+  const ranked = [...recent].sort((a, b) => (s.pieces[a.pieceId]?.stars ?? 0) - (s.pieces[b.pieceId]?.stars ?? 0) || age(a.pieceId) - age(b.pieceId) + (((seed + a.pieceId.length) % 3) - 1) * 2)
   const pick = ranked.find((p) => pieceMinutes(p.pieceId) <= budget + 0.5) ?? null
   if (!pick) return null
   const stars = s.pieces[pick.pieceId]?.stars ?? 0
@@ -244,6 +250,16 @@ export function buildPlan(s: State, minutes: number, seed = s.sessions.length): 
     }
   }
 
+  // 2 bis. Quiz de révision : les leçons dont c'est le moment (répétition espacée), pour ne pas oublier.
+  const dueQuiz = dueLessons(s, hasQuiz)
+  if (dueQuiz.length && minutes >= 10) {
+    const ids = dueQuiz.slice(0, minutes >= 30 ? 4 : 3)
+    const ex: Exercise = { kind: 'quiz', title: 'Quiz de révision', lessonIds: ids, count: minutes >= 30 ? 8 : 6, howto: 'On répond en jouant : la note demandée, ou Do / Ré / Mi / Fa pour choisir la réponse 1 / 2 / 3 / 4.' }
+    const item: PlanItem = { kind: 'exercise', ex, minutes: exerciseMinutes(ex), why: `Pour ne pas oublier : ${dueQuiz.length} leçon${dueQuiz.length > 1 ? 's' : ''} à réviser.` }
+    plan.push(item)
+    remaining -= item.minutes
+  }
+
   // 3. Blocs « leçon → exercice de révision », puis exercices jusqu'à la fin du temps.
   //    Peu de nouveautés par séance (on retient mieux), et on alterne nouveau / révision.
   const maxNew = minutes <= 10 ? 1 : minutes <= 20 ? 2 : minutes <= 30 ? 3 : 4
@@ -252,8 +268,9 @@ export function buildPlan(s: State, minutes: number, seed = s.sessions.length): 
   // À revoir d'abord : les leçons les moins réussies ; à égalité, les plus récentes
   // (revoir « Trouver les Do » n'apporte rien à un élève qui joue à deux mains).
   const idx = (id: string) => ALL_LESSONS.findIndex((l) => l.id === id)
+  const failed = (id: string) => Number(!!s.lessonReview?.[id]?.failed)
   const reviewPool = [...ALL_LESSONS].sort(
-    (a, b) => (s.lessons[a.id]?.stars ?? 0) - (s.lessons[b.id]?.stars ?? 0) || (s.lessons[a.id]?.best ?? 0) - (s.lessons[b.id]?.best ?? 0) || idx(b.id) - idx(a.id),
+    (a, b) => failed(b.id) - failed(a.id) || (s.lessons[a.id]?.stars ?? 0) - (s.lessons[b.id]?.stars ?? 0) || (s.lessons[a.id]?.best ?? 0) - (s.lessons[b.id]?.best ?? 0) || idx(b.id) - idx(a.id),
   )
   const known = [...done]
   const gens: ExGen[] = [genReading, genPiece, genSight, genRhythm, genKeys, genEar, ...(minutes >= 20 ? [genChallenge] : [])]
@@ -390,7 +407,7 @@ export function planItemTitle(it: PlanItem): string {
 export function planItemIcon(it: PlanItem): string {
   if (it.kind === 'tip') return '💡'
   if (it.kind === 'lesson') return '📖'
-  return { piece: '🎵', keys: '🎹', reading: '🎯', rhythm: '🥁', ear: '👂', dynamics: '🎚️', sight: '👀', pedal: '🦶' }[it.ex.kind]
+  return { piece: '🎵', keys: '🎹', reading: '🎯', rhythm: '🥁', ear: '👂', dynamics: '🎚️', sight: '👀', pedal: '🦶', quiz: '❓' }[it.ex.kind]
 }
 
 /** « 30 s », « 2 min », « 1 min 30 ». */

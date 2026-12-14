@@ -21,6 +21,10 @@ export interface PieceRun {
   timingMs?: number
   /** Part des indications de pédale respectées (0..1), si le morceau en a. */
   pedal?: number
+  /** Score sur 1 000 000 et rang (façon osu!mania), et la catégorie de record (mode|mains|tempo). */
+  score?: number
+  rank?: string
+  scoreKey?: string
 }
 
 export interface PieceMastery {
@@ -45,6 +49,8 @@ export interface PieceMastery {
   /** Fautes par mesure, lissées (les plus récentes comptent davantage). */
   weak: Record<number, number>
   history: PieceRun[]
+  /** Meilleur score par catégorie « mode|mains|tempo ». */
+  bestScore?: Record<string, number>
   /** Répétition espacée : intervalle actuel (jours) et date de la prochaine révision. */
   review?: { interval: number; due: number }
 }
@@ -151,6 +157,7 @@ export function applyRun(prev: PieceMastery | undefined, run: PieceRun, errByMea
   const whole = !run.section
   // Un extrait ne compte pas pour les paliers « morceau entier », mais sa précision est gardée.
   if (whole) m.best[key] = Math.max(m.best[key] ?? 0, run.acc)
+  if (whole && run.score !== undefined && run.scoreKey) m.bestScore = { ...m.bestScore, [run.scoreKey]: Math.max(m.bestScore?.[run.scoreKey] ?? 0, run.score) }
   if (whole && run.mode === 'tempo' && run.acc >= 0.9) {
     if (run.printed) m.printedTempo = Math.max(m.printedTempo ?? 0, run.tempoPct)
     else m.bestTempo[run.hands] = Math.max(m.bestTempo[run.hands] ?? 0, run.tempoPct)
@@ -215,6 +222,7 @@ export function mergeMastery(a: PieceMastery, b: PieceMastery): PieceMastery {
     tempoDays: [...new Set([...a.tempoDays, ...b.tempoDays])].sort(),
     weak: newer.weak,
     history: hist,
+    bestScore: Object.fromEntries([...new Set([...Object.keys(a.bestScore ?? {}), ...Object.keys(b.bestScore ?? {})])].map((k) => [k, Math.max(a.bestScore?.[k] ?? 0, b.bestScore?.[k] ?? 0)])),
     review: newer.review,
   }
 }

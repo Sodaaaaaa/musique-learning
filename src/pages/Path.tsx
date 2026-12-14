@@ -1,10 +1,14 @@
-import { ALL_LESSONS, CURRICULUM, lessonById } from '../data/curriculum'
+import { ALL_LESSONS, CURRICULUM, lessonById, type Lesson } from '../data/curriculum'
+import { pieceById } from '../data/pieces'
 import { go } from '../router'
 import { useEffect, useState } from 'react'
-import { isLessonUnlocked, nextLesson, skipBefore, useStore } from '../store'
+import { isLessonUnlocked, lessonReviewOf, nextLesson, skipBefore, useStore } from '../store'
 import { NoteReading } from '../components/NoteReading'
 import { Stars } from '../components/Stars'
 import { LessonRunner } from '../components/LessonRunner'
+
+/** Morceaux joués dans une leçon (pour les afficher sur sa vignette). */
+const piecesOf = (l: Lesson) => [...new Set(l.exercises.flatMap((e) => (e.kind === 'piece' ? [e.pieceId] : [])))].map((id) => pieceById(id)).filter((p) => !!p)
 
 export function PathPage() {
   const s = useStore()
@@ -65,8 +69,15 @@ export function PathPage() {
                 return (
                   <button key={l.id} className={`lesson-tile ${unlocked ? '' : 'locked'} ${res?.stars ? 'done' : ''} ${isNext ? 'current' : ''}`} disabled={!unlocked} onClick={() => go(`/lecon/${l.id}`)}>
                     {isNext && <span className="lesson-badge">À toi !</span>}
+                    {s.lessonReview?.[l.id]?.failed ? <span className="lesson-badge review">À revoir</span> : (lessonReviewOf(s, l.id)?.due ?? Infinity) <= Date.now() && <span className="lesson-badge quiz">Quiz 🔁</span>}
                     <span className="lesson-title">{unlocked ? '' : '🔒 '}{l.title}</span>
                     <span className="muted small">{l.goal}</span>
+                    {piecesOf(l).length > 0 && (
+                      <span className="lesson-pieces">
+                        {piecesOf(l).map((p) => <span key={p.id} className="piece-chip">🎵 {p.title}</span>)}
+                      </span>
+                    )}
+                    {l.exercises.some((e) => e.kind === 'sight') && <span className="lesson-pieces"><span className="piece-chip sight">👀 Déchiffrage</span></span>}
                     <span className="lesson-foot">
                       <Stars n={res?.stars ?? 0} />
                       <span className="muted small">⏱ {l.minutes} min</span>

@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { go } from '../router'
-import { recordExercise, starsFor, unlockedReadingPool, useStore } from '../store'
+import { quizLessonsFor, recordExercise, starsFor, unlockedReadingPool, useStore } from '../store'
+import { Quiz } from '../components/Quiz'
 import { NoteReading } from '../components/NoteReading'
 import { KeyFinder } from '../components/KeyFinder'
 import { Stars } from '../components/Stars'
@@ -30,6 +31,8 @@ export function PracticePage({ sub }: { sub?: string }) {
   const sightLevel = sub?.startsWith('dechiffrage-') ? Number(sub.slice(12)) : 0
   const [result, setResult] = useState<{ acc: number; correct: number; total: number } | null>(null)
   const [run, setRun] = useState(0)
+  // Leçons du quiz : tirées une fois par essai (sinon le quiz changerait à chaque mise à jour).
+  const quizIds = useMemo(() => (sub === 'quiz' ? quizLessonsFor(s) : []), [run, sub]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const finish = (acc: number, d?: { correct: number; total: number }) => {
     recordExercise({ accuracy: acc, kind: sightLevel ? 'sight' : sub && EXTRA[sub] ? EXTRA[sub].ex.kind : sub === 'touches' ? 'keys' : 'reading', challengeScore: sub === 'defi' ? d?.correct : undefined })
@@ -41,6 +44,15 @@ export function PracticePage({ sub }: { sub?: string }) {
   }
 
   const body = () => {
+    if (sub === 'quiz') {
+      return (
+        <>
+          <p className="muted">Quelques questions sur des leçons déjà faites. On répond en jouant au piano ! Les notions ratées reviennent plus vite.</p>
+          <Quiz key={run} lessonIds={quizIds} count={6} />
+          <div className="actions end"><button className="btn" onClick={() => setRun((r) => r + 1)}>Nouveau quiz</button></div>
+        </>
+      )
+    }
     if (result)
       return (
         <div className="card result-card">
@@ -81,7 +93,7 @@ export function PracticePage({ sub }: { sub?: string }) {
   }
 
   if (sub) {
-    const title = sightLevel ? `Déchiffrage · niveau ${sightLevel}` : sub === 'dechiffrage' ? 'Déchiffrage' : sub === 'adaptatif' ? 'Lecture adaptée à ton niveau' : sub === 'defi' ? 'Défi 60 secondes' : sub === 'touches' ? 'Trouver les touches' : EXTRA[sub]?.title ?? RANGES.find((r) => r.id === sub)?.label
+    const title = sightLevel ? `Déchiffrage · niveau ${sightLevel}` : sub === 'dechiffrage' ? 'Déchiffrage' : sub === 'adaptatif' ? 'Lecture adaptée à ton niveau' : sub === 'defi' ? 'Défi 60 secondes' : sub === 'touches' ? 'Trouver les touches' : sub === 'quiz' ? 'Quiz de révision' : EXTRA[sub]?.title ?? RANGES.find((r) => r.id === sub)?.label
     return (
       <div className="page">
         <p className="crumbs"><a href="#/entrainement">← Entraînement</a></p>
@@ -115,6 +127,7 @@ export function PracticePage({ sub }: { sub?: string }) {
           ['adaptatif', '🎯', 'Lecture adaptée', `20 notes parmi celles que tu as apprises (${pool.map((n) => noteLabel(n, s.settings.notation)).join(', ')}). Celles que tu rates reviennent plus souvent.`, 'violet'],
           ['defi', '⏱', 'Défi 60 secondes', 'Combien de notes arriveras-tu à lire en une minute ?', 'gold'],
           ['dechiffrage', '👀', 'Déchiffrage', 'Des partitions inédites, de plus en plus riches (10 niveaux). Pour apprendre à lire n’importe quel morceau.', 'violet'],
+          ['quiz', '❓', 'Quiz de révision', 'Des questions sur tes leçons, auxquelles tu réponds en jouant. Pour ne rien oublier.', 'gold'],
           ['touches', '🎹', 'Trouver les touches', 'Repérer les 7 notes sur le clavier, sans partition.', 'slate'],
         ]],
         ['Rythme', [
