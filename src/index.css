@@ -903,3 +903,18 @@ body { padding-bottom: 56px; }
 /* Lettre du clavier d'ordinateur sur chaque touche (sans piano MIDI) */
 .key .pc-key { position: absolute; left: 50%; transform: translateX(-50%); top: 6px; font: 700 0.62rem/1 ui-monospace, monospace; color: var(--muted); opacity: 0.8; pointer-events: none; }
 .key.black .pc-key { color: #d8d4e8; top: auto; bottom: 6px; }
+
+/* ---- Accueil allégé ---- */
+.hello-stats { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; margin: -4px 0 14px; color: var(--muted); font-size: 0.92rem; text-decoration: none; }
+.hello-stats:hover { color: var(--ink, inherit); }
+.hello-stats .streak { background: none; padding: 0; border: 0; }
+.hello-stats .streak.on { color: #c2410c; font-weight: 700; }
+.mini-bar { display: inline-block; width: 54px; height: 6px; border-radius: 99px; background: var(--border); vertical-align: middle; overflow: hidden; margin-left: 4px; }
+.mini-bar > span { display: block; height: 100%; background: var(--accent, #4f46e5); }
+.banner.slim { padding: 8px 14px; font-size: 0.9rem; }
+.hero-session { margin-bottom: 16px; }
+.hero-session h2 { margin-top: 0; }
+.hero-session .free-links { margin: 12px 0 0; }
+.plan-summary { display: block; margin: 10px 0 12px; color: var(--muted); font-size: 0.9rem; text-align: left; }
+.grid.home-side { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 700px) { .grid.home-side { grid-template-columns: 1fr; } }

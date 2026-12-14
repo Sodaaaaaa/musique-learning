@@ -17,7 +17,7 @@ export function CurrentPieceCard() {
   const m = id ? s.mastery?.[id] : undefined
   const lvl = masteryLevel(m)
   return (
-    <section className="card span2">
+    <section className="card">
       {p && (
         <div className="current-piece" onClick={() => go(`/morceau/${id}`)} role="button" tabIndex={0}>
           <p className="muted small">{(s.currentPieces ?? []).includes(id!) ? '📌 Morceau du moment' : '🎵 Dernier morceau travaillé'}</p>

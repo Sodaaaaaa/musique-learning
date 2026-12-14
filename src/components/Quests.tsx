@@ -40,7 +40,7 @@ export function QuestsCard() {
         {Array.from({ length: MAX_JOKERS }, (_, i) => (
           <span key={i} className={i < jokers ? 'joker on' : 'joker'}>🧊</span>
         ))}{' '}
-        {jokers ? `${jokers} joker${jokers > 1 ? 's' : ''} : si tu rates un jour, ta série est protégée.` : 'Réussis les 3 quêtes pour gagner un joker qui protège ta série.'}
+        {jokers ? `${jokers} joker${jokers > 1 ? 's' : ''}` : '3 quêtes = 1 joker pour protéger ta série'}
       </p>
     </section>
   )

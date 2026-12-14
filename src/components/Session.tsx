@@ -40,9 +40,10 @@ export function SessionStarter({ compact }: { compact?: boolean }) {
   const progressKey = JSON.stringify([s.lessons, s.pieces, s.sessions.length])
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const plan = useMemo(() => buildPlan(getState(), min), [min, progressKey])
-  const nLessons = plan.filter((p) => p.kind === 'lesson').length
+  const nLessons = plan.filter((p) => p.kind === 'lesson' && !p.review).length
   const nEx = plan.filter((p) => p.kind === 'exercise').length
-  const nTips = plan.filter((p) => p.kind === 'tip').length
+  const nReviews = plan.filter((p) => p.kind === 'lesson' && p.review).length
+  const [showPlan, setShowPlan] = useState(false)
   return (
     <div className={compact ? 'session-starter compact' : 'session-starter'}>
       {!compact && <p>Combien de temps veux-tu jouer aujourd’hui ?</p>}
@@ -54,10 +55,12 @@ export function SessionStarter({ compact }: { compact?: boolean }) {
         ))}
       </div>
       <div className="plan-preview">
-        <p className="small muted">
-          Au programme (≈ {Math.round(planMinutes(plan))} min) : {nLessons} leçon{nLessons > 1 ? 's' : ''}, {nEx} exercice{nEx > 1 ? 's' : ''}, {nTips} conseil{nTips > 1 ? 's' : ''}
-        </p>
-        <ol>
+        <button className="link plan-summary" onClick={() => setShowPlan((v) => !v)} aria-expanded={showPlan}>
+          Au programme (≈ {Math.round(planMinutes(plan))} min) :{' '}
+          {[nReviews && `${nReviews} révision${nReviews > 1 ? 's' : ''}`, nLessons && `${nLessons} leçon${nLessons > 1 ? 's' : ''}`, nEx && `${nEx} exercice${nEx > 1 ? 's' : ''}`].filter(Boolean).join(', ')}
+          {' '}{showPlan ? '▴' : '▾ voir le détail'}
+        </button>
+        {showPlan && <ol>
           {plan.map((it, k) => (
             <li key={k} className={`kind-${it.kind}`}>
               <span>{planItemIcon(it)}</span>
@@ -65,7 +68,7 @@ export function SessionStarter({ compact }: { compact?: boolean }) {
               <span className="plan-min">{fmtMinutes(it.minutes)}</span>
             </li>
           ))}
-        </ol>
+        </ol>}
       </div>
       <button data-pedal className="btn primary big" onClick={() => { startSession(min, plan); go('/seance') }}>
         Commencer la séance
