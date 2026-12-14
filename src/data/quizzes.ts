@@ -39,6 +39,8 @@ const BANK: Record<string, QuizQ[]> = {
   'l-cle-fa': [C('La clé de fa désigne quelle ligne ?', ['2e', '3e', '4e'], 2, 'Les deux points entourent la 4e ligne : c’est le Fa sous le Do central.'), C('En général, la clé de fa est pour…', ['la main droite', 'la main gauche', 'la pédale'], 1)],
   'l-do-central-2-cles': [C('Le Do central s’écrit…', ['sur une petite ligne entre les deux portées', 'sur la 3e ligne', 'au-dessus de la portée du haut'], 0)],
   'l-accords': [CH('Joue l’accord de Do majeur (Do, Mi, Sol ensemble).', [0, 4, 7]), C('Un accord, c’est…', ['plusieurs notes jouées ensemble', 'une note tenue longtemps', 'une note répétée'], 0)],
+  'l-oreille-impro': [CH('Joue l’accord de Sol7 (Si, Fa, Sol).', [11, 5, 7]), C('Pour que ton improvisation sonne « finie », tu termines sur…', ['Do', 'Si', 'Fa'], 0, 'Le Do est la note de repos de la position de Do.')],
+  'l-quarte-octave': [C('Do → Sol, c’est…', ['une tierce', 'une quinte', 'une octave'], 1), C('Une octave, c’est…', ['la même note, 8 touches plus haut', 'deux notes voisines', 'une touche noire'], 0)],
   'l-methode': [C('Un passage difficile : que faire en premier ?', ['Le jouer plus vite', 'L’isoler et le jouer lentement', 'Passer à la suite'], 1)],
   'l-position-sol': [CH('Joue l’accord de Sol majeur (Sol, Si, Ré).', [7, 11, 2])],
   'l-armure': [C('Un ♯ en début de ligne sur la ligne du Fa : on joue…', ['seulement le premier Fa♯', 'tous les Fa en Fa♯', 'aucun Fa'], 1), K('L’armure a un dièse (Fa♯). Joue la note altérée.', 6)],

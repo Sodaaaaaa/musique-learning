@@ -111,7 +111,7 @@ const genReading: ExGen = (k, s, budget) => {
 const genKeys: ExGen = (k, _s, budget) => {
   // Utile au début ; une fois tout le clavier connu, la lecture et le déchiffrage prennent le relais.
   // Il faut au moins 3 notes à chercher (16 fois « Joue un Do », ça n'apprend rien).
-  if (k.letters.size < 3 || k.notes.size >= 16) return null
+  if (k.letters.size < 3 || k.notes.size >= 12) return null
   const rounds = Math.min(16, Math.max(6, Math.round((budget * 60) / 6)))
   const ex: Exercise = { kind: 'keys', title: 'Trouver les touches', targets: [...k.letters], rounds, howto: 'Repère les groupes de 2 et 3 touches noires pour trouver chaque note.' }
   return { kind: 'exercise', ex, minutes: keysMinutes(rounds), why: 'Pour trouver les notes sur le clavier sans réfléchir.' }
@@ -226,7 +226,7 @@ const genSight: ExGen = (k, _s, _b, seed) => {
 const genChallenge: ExGen = (k) => {
   if (k.notes.size < 3) return null
   const ex: Exercise = { kind: 'reading', title: 'Défi 60 secondes', pool: [...k.notes], durationSec: 60, howto: 'Le plus de notes justes possible en une minute. Bats ton record !' }
-  return { kind: 'exercise', ex, minutes: 1.5, why: 'Un petit défi de vitesse pour finir en beauté.' }
+  return { kind: 'exercise', ex, minutes: 1.5, why: 'Un petit défi de vitesse : bats ton record !' }
 }
 
 const exKey = (ex: Exercise) => (ex.kind === 'piece' ? `piece:${ex.pieceId}` : ex.kind === 'reading' && ex.durationSec ? 'defi' : ex.kind)
@@ -281,6 +281,9 @@ export function buildPlan(s: State, minutes: number, seed = s.sessions.length, a
     if (exReviews.length >= maxExReviews) break
     const l = lessonById(id)
     if (!l || !hasEx(id)) continue
+    // Une vieille leçon bien réussie (loin derrière dans le parcours) passe par le quiz, pas par ses exercices.
+    const pos = ALL_LESSONS.findIndex((x) => x.id === id)
+    if (!s.lessonReview?.[id]?.failed && (s.lessons[id]?.best ?? 0) >= 0.8 && pos < done.length - 20) continue
     const m = reviewMinutes(l, s)
     if (m > remaining * 0.4) continue
     exReviews.push(id)
@@ -314,7 +317,7 @@ export function buildPlan(s: State, minutes: number, seed = s.sessions.length, a
   // Nombre maximum de chaque type d'exercice dans une séance (évite les répétitions),
   // en comptant ce qui a déjà été fait si la séance est prolongée.
   const total = minutes + after.reduce((t, p) => t + p.minutes, 0)
-  const caps: Record<string, number> = { reading: total >= 45 ? 3 : total >= 30 ? 2 : 1, keys: before.notes.size < 2 ? 2 : 1, defi: 1, rhythm: total >= 30 ? 2 : 1, ear: total >= 40 ? 2 : 1, sight: total >= 30 ? 2 : 1 }
+  const caps: Record<string, number> = { reading: total >= 45 ? 3 : total >= 30 ? 2 : 1, keys: before.notes.size < 2 ? 2 : 1, defi: total >= 30 ? 1 : seed % 2, rhythm: total >= 30 ? 2 : 1, ear: total >= 40 ? 2 : 1, sight: total >= 30 ? 2 : 1 }
   const counts: Record<string, number> = {}
   for (const e of reviewedKinds) counts[exKey(e)] = (counts[exKey(e)] ?? 0) + 1
   for (const p of [...after, ...plan]) if (p.kind === 'exercise') counts[exKey(p.ex)] = (counts[exKey(p.ex)] ?? 0) + 1

@@ -75,7 +75,7 @@ export function EarTraining({ pool, length, rounds, onFinish }: Props) {
     if (e.type !== 'on' || lock.current || finished.current) return
     const target = seq[pos]
     // Le Do n'est que le repère : on ne le compte pas comme une erreur, on le rappelle.
-    if (e.midi % 12 === REF % 12 && target % 12 !== REF % 12) {
+    if (e.midi % 12 === REF % 12 && target % 12 !== REF % 12 && !midis.some((m) => m % 12 === REF % 12)) {
       setRefMsg(true)
       return
     }
@@ -139,7 +139,7 @@ export function EarTraining({ pool, length, rounds, onFinish }: Props) {
           <span key={k} className={`ear-q ${k < pos ? 'done' : k === pos ? 'on' : ''}`}>{k < pos ? midiLabel(seq[k], settings.notation) : '?'}</span>
         ))}
       </p>
-      <p className="muted">Ne rejoue pas le Do : joue seulement {length > 1 ? 'les notes qui suivent, dans l’ordre' : 'la note qui suit'}.</p>
+      <p className="muted">{midis.some((m) => m % 12 === REF % 12) ? 'Joue la note qui suit le Do. Si c’est un autre Do, plus aigu, c’est l’octave : joue un Do !' : <>Ne rejoue pas le Do : joue seulement {length > 1 ? 'les notes qui suivent, dans l’ordre' : 'la note qui suit'}.</>}</p>
       {refMsg && <p className="small warn-text">Ça, c’est le Do de départ (le repère). Joue la note qui vient <strong>après</strong>.</p>}
       <div className="actions" style={{ justifyContent: 'center' }}>
         <button data-listen className="btn" onClick={() => play(seq)}>🔊 Réécouter</button>

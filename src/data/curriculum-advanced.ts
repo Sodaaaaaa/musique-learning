@@ -187,6 +187,28 @@ export const ADVANCED_UNITS: Unit[] = [
         recap: ['Transposer = mêmes écarts, autre départ. Les mêmes doigts aident beaucoup.'],
         tipId: 'listen-first',
       },
+      {
+        id: 'l-la-mineur',
+        title: 'La mineur',
+        minutes: 7,
+        goal: 'Reconnaître et jouer le mode mineur.',
+        steps: [
+          {
+            title: 'Majeur, mineur',
+            text: [
+              'Une musique en **majeur** sonne plutôt joyeuse, en **mineur** plutôt triste ou mystérieuse. La différence tient surtout à la **tierce** : Do-**Mi** (majeur) contre La-**Do** (mineur).',
+              '**La mineur** n’a ni dièse ni bémol à l’armure (comme Do majeur), mais on y croise souvent un **Sol♯** qui « tire » vers le La.',
+            ],
+            keys: ['A4', 'B4', 'C5', 'D5', 'E5'],
+          },
+        ],
+        exercises: [
+          { kind: 'ear', title: 'Majeur ou mineur ?', pool: ['E4', 'D#4'], length: 1, rounds: 6, howto: 'Après le Do : Mi = tierce **majeure** (lumineuse), Ré♯/Mi♭ = tierce **mineure** (sombre). Écoute la couleur.' },
+          { kind: 'piece', title: 'Chanson triste en la mineur', pieceId: 'la-mineur', mode: 'wait', hands: 'both', howto: 'Position de La : pouce droit sur La. Le Sol♯ de l’avant-dernière mesure se prend avec le pouce.' },
+        ],
+        recap: ['Mineur = tierce mineure, couleur sombre.', 'La mineur : pas d’armure, souvent un Sol♯.'],
+        tipId: 'listen-first',
+      },
     ],
   },
   // =====================================================================
@@ -718,44 +740,9 @@ export const ADVANCED_UNITS: Unit[] = [
   // =====================================================================
   {
     id: 'u-pedale',
-    title: 'La pédale',
+    title: 'La pédale, niveau 2',
     emoji: '🦶',
     lessons: [
-      {
-        id: 'l-pedale',
-        title: 'La pédale de résonance',
-        minutes: 7,
-        goal: 'Comprendre et utiliser la pédale de ton piano.',
-        steps: [
-          {
-            title: 'Ta pédale',
-            text: [
-              'Un piano à queue a trois pédales, mais la seule vraiment indispensable est celle **de droite** : la **pédale de résonance** (on dit aussi « pédale forte » ou *sustain*). Sur un piano numérique avec **une seule pédale**, c’est elle.',
-              'Elle se branche à l’arrière du piano, sur la prise **Sustain** (ou *Pedal*). Quand tu l’enfonces, l’appli la voit : la pastille 🦶 s’affiche en haut de l’écran.',
-            ],
-          },
-          {
-            title: 'Ce qu’elle fait',
-            text: [
-              'Sur un piano acoustique, chaque corde a un **étouffoir** en feutre qui l’arrête quand tu lâches la touche. La pédale **soulève tous les étouffoirs** : les notes continuent de sonner, même doigts levés, et les cordes vibrent ensemble. Le son devient plus riche, plus « rond ».',
-              'Revers de la médaille : si tu la gardes trop longtemps, les accords se **mélangent** et ça devient flou. Tout l’art est de la **changer au bon moment**.',
-            ],
-          },
-          {
-            title: 'La position du pied',
-            text: [
-              '**Talon posé au sol**, juste devant la pédale. C’est l’avant du pied qui appuie, comme sur l’accélérateur d’une voiture, sans lever la jambe.',
-              'Le pied gauche reste à plat, un peu en arrière : il t’aide à garder l’équilibre.',
-            ],
-          },
-        ],
-        exercises: [
-          { kind: 'pedal', title: 'Découvrir la pédale', rounds: 4, howto: 'Suis les consignes : enfonce, joue, relève… puis change la pédale après chaque accord.' },
-          { kind: 'piece', title: 'Premiers pas avec la pédale', pieceId: 'pedale-simple', mode: 'wait', hands: 'both', howto: '« Ped. » : enfonce. « ✱ » : relève. Ici, à chaque nouvel accord, relève et renfonce aussitôt.' },
-        ],
-        recap: ['Une seule pédale = la pédale de résonance (droite).', 'Talon au sol, l’avant du pied appuie.', 'Pédale = les notes continuent de sonner.'],
-        tipId: 'back',
-      },
       {
         id: 'l-pedale-lire',
         title: 'Lire la pédale sur la partition',
@@ -829,28 +816,6 @@ export const ADVANCED_UNITS: Unit[] = [
     title: 'Le mode mineur et l’expression',
     emoji: '🌙',
     lessons: [
-      {
-        id: 'l-la-mineur',
-        title: 'La mineur',
-        minutes: 7,
-        goal: 'Reconnaître et jouer le mode mineur.',
-        steps: [
-          {
-            title: 'Majeur, mineur',
-            text: [
-              'Une musique en **majeur** sonne plutôt joyeuse, en **mineur** plutôt triste ou mystérieuse. La différence tient surtout à la **tierce** : Do-**Mi** (majeur) contre La-**Do** (mineur).',
-              '**La mineur** n’a ni dièse ni bémol à l’armure (comme Do majeur), mais on y croise souvent un **Sol♯** qui « tire » vers le La.',
-            ],
-            keys: ['A4', 'B4', 'C5', 'D5', 'E5'],
-          },
-        ],
-        exercises: [
-          { kind: 'ear', title: 'Majeur ou mineur ?', pool: ['E4', 'D#4'], length: 1, rounds: 6, howto: 'Après le Do : Mi = tierce **majeure** (lumineuse), Ré♯/Mi♭ = tierce **mineure** (sombre). Écoute la couleur.' },
-          { kind: 'piece', title: 'Chanson triste en la mineur', pieceId: 'la-mineur', mode: 'wait', hands: 'both', howto: 'Position de La : pouce droit sur La. Le Sol♯ de l’avant-dernière mesure se prend avec le pouce.' },
-        ],
-        recap: ['Mineur = tierce mineure, couleur sombre.', 'La mineur : pas d’armure, souvent un Sol♯.'],
-        tipId: 'listen-first',
-      },
       {
         id: 'l-greensleeves',
         title: 'Greensleeves',
