@@ -12,6 +12,11 @@ import { CurrentPieceCard } from '../components/Repertoire'
 
 const DAYS = ['L', 'M', 'M', 'J', 'V', 'S', 'D']
 
+function greeting() {
+  const h = new Date().getHours()
+  return h < 5 ? 'Bonne nuit 🌙' : h < 12 ? 'Bonjour ☀️' : h < 18 ? 'Bon après-midi 🎵' : 'Bonsoir 🌙'
+}
+
 export function Dashboard() {
   const s = useStore()
   const midi = useMidiStatus()
@@ -29,7 +34,10 @@ export function Dashboard() {
   return (
     <div className="page dashboard">
       <div className="hello">
-        <h1>Bonjour 👋</h1>
+        <div>
+          <p className="hello-date">{new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+          <h1>{greeting()}</h1>
+        </div>
         {(() => {
           const n = dayStreak(s)
           const today = practicedToday(s)
@@ -45,7 +53,7 @@ export function Dashboard() {
       ) : midi.devices.length === 0 ? (
         <p className="banner">🎹 Branche ton piano en USB (ou MIDI Bluetooth) : il sera détecté automatiquement. {isTouch ? 'En attendant, touche le clavier à l’écran.' : 'En attendant, tu peux jouer à la souris ou avec le clavier de l’ordinateur.'}</p>
       ) : (
-        <p className="banner ok">🎹 Piano connecté : {midi.devices.join(', ')}</p>
+        <p className="status-line"><span className="midi-dot on" /> Piano connecté : {midi.devices.join(', ')}</p>
       )}
 
       <div className="grid">

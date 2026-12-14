@@ -1,7 +1,7 @@
 import { ALL_LESSONS, CURRICULUM, lessonById } from '../data/curriculum'
 import { go } from '../router'
-import { useState } from 'react'
-import { isLessonUnlocked, skipBefore, useStore } from '../store'
+import { useEffect, useState } from 'react'
+import { isLessonUnlocked, nextLesson, skipBefore, useStore } from '../store'
 import { NoteReading } from '../components/NoteReading'
 import { Stars } from '../components/Stars'
 import { LessonRunner } from '../components/LessonRunner'
@@ -9,10 +9,28 @@ import { LessonRunner } from '../components/LessonRunner'
 export function PathPage() {
   const s = useStore()
   const lockedUnits = CURRICULUM.filter((u) => !isLessonUnlocked(s, u.lessons[0].id))
+  const next = nextLesson(s)
+  const doneCount = ALL_LESSONS.filter((l) => (s.lessons[l.id]?.stars ?? 0) >= 1).length
+  const currentUnit = CURRICULUM.find((u) => u.lessons.some((l) => l.id === next?.id))
+  // On arrive directement sur le chapitre en cours.
+  useEffect(() => {
+    if (currentUnit && CURRICULUM.indexOf(currentUnit) > 0) document.getElementById(`unit-${currentUnit.id}`)?.scrollIntoView({ block: 'start' })
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="page">
       <h1>Parcours</h1>
-      <p className="muted">Pas à pas, de la bonne posture jusqu’aux morceaux à deux mains. Chaque leçon dure quelques minutes ; elle se débloque dès que tu as 1 étoile à la précédente.</p>
+      <div className="card path-summary">
+        <div>
+          <strong>{doneCount} / {ALL_LESSONS.length} leçons</strong>
+          <span className="muted small"> · environ un an de piano, pas à pas</span>
+        </div>
+        <div className="bar"><span style={{ width: `${(doneCount / ALL_LESSONS.length) * 100}%` }} /></div>
+        {next && (
+          <button className="btn primary" onClick={() => go(`/lecon/${next.id}`)}>
+            Continuer : {next.title} →
+          </button>
+        )}
+      </div>
       {lockedUnits.length > 0 && (
         <details className="banner skip-test">
           <summary>⏩ Tu sais déjà lire un peu ? Passe un petit test pour commencer plus loin.</summary>
@@ -25,18 +43,28 @@ export function PathPage() {
       )}
       {CURRICULUM.map((u) => {
         const unitMin = u.lessons.reduce((a, l) => a + l.minutes, 0)
+        const unitDone = u.lessons.filter((l) => (s.lessons[l.id]?.stars ?? 0) >= 1).length
+        const complete = unitDone === u.lessons.length
+        const locked = !isLessonUnlocked(s, u.lessons[0].id)
         return (
-          <section key={u.id} className="unit">
+          <section key={u.id} id={`unit-${u.id}`} className={`unit ${complete ? 'complete' : ''} ${locked ? 'locked' : ''} ${u === currentUnit ? 'current' : ''}`}>
             {u.part && <h2 className="part-title">{u.part}</h2>}
-            <h2>
-              <span className="emoji">{u.emoji}</span> {u.title} <span className="muted small">· {unitMin} min</span>
-            </h2>
+            <div className="unit-head">
+              <span className="unit-emoji" aria-hidden>{u.emoji}</span>
+              <div className="unit-name">
+                <h2>{u.title}</h2>
+                <span className="muted small">{u.lessons.length} leçon{u.lessons.length > 1 ? "s" : ""} · {unitMin} min</span>
+              </div>
+              <span className={`unit-count ${complete ? 'ok' : ''}`}>{complete ? '✓' : `${unitDone}/${u.lessons.length}`}</span>
+            </div>
             <div className="lessons">
               {u.lessons.map((l) => {
                 const unlocked = isLessonUnlocked(s, l.id)
                 const res = s.lessons[l.id]
+                const isNext = l.id === next?.id
                 return (
-                  <button key={l.id} className={`lesson-tile ${unlocked ? '' : 'locked'} ${res?.stars ? 'done' : ''}`} disabled={!unlocked} onClick={() => go(`/lecon/${l.id}`)}>
+                  <button key={l.id} className={`lesson-tile ${unlocked ? '' : 'locked'} ${res?.stars ? 'done' : ''} ${isNext ? 'current' : ''}`} disabled={!unlocked} onClick={() => go(`/lecon/${l.id}`)}>
+                    {isNext && <span className="lesson-badge">À toi !</span>}
                     <span className="lesson-title">{unlocked ? '' : '🔒 '}{l.title}</span>
                     <span className="muted small">{l.goal}</span>
                     <span className="lesson-foot">

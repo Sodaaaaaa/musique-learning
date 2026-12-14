@@ -31,7 +31,21 @@ export function SettingsPage() {
   return (
     <div className="page">
       <h1>Réglages</h1>
+      <section className="card">
+        <h2>Apparence</h2>
+        <div className="theme-picker" role="radiogroup" aria-label="Thème">
+          {([['auto', '🌗', 'Automatique', 'Comme ton téléphone'], ['light', '☀️', 'Clair', 'Papier ivoire'], ['dark', '🌙', 'Sombre', 'Piano noir, pour le soir']] as const).map(([v, e, label, sub]) => (
+            <button key={v} role="radio" aria-checked={(settings.theme ?? 'auto') === v} className={`theme-opt theme-${v} ${(settings.theme ?? 'auto') === v ? 'on' : ''}`} onClick={() => updateSettings({ theme: v })}>
+              <span className="theme-swatch" aria-hidden><span /><span /><span /></span>
+              <strong>{e} {label}</strong>
+              <span className="small muted">{sub}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
       <section className="card form">
+        <h2>Jeu</h2>
         <label>
           Objectif : sessions par semaine
           <input type="number" min={1} max={14} value={settings.weeklyGoal} onChange={(e) => updateSettings({ weeklyGoal: Math.max(1, Number(e.target.value)) })} />

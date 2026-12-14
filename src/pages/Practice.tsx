@@ -101,50 +101,45 @@ export function PracticePage({ sub }: { sub?: string }) {
   return (
     <div className="page">
       <h1>Entraînement</h1>
-      <div className="grid">
-        <button className="card tile" onClick={() => go('/entrainement/adaptatif')}>
-          <h2>🎯 Lecture adaptée</h2>
-          <p className="muted">20 notes parmi celles que tu as apprises ({pool.map((n) => noteLabel(n, s.settings.notation)).join(', ')}). Celles que tu rates reviennent plus souvent.</p>
-          {weak.length > 0 && <p className="small">À travailler : {weak.map((w) => `${noteLabel(w.n, s.settings.notation, true)} (${Math.round(w.rate * 100)} %)`).join(', ')}</p>}
-        </button>
-        <button className="card tile" onClick={() => go('/entrainement/defi')}>
-          <h2>⏱ Défi 60 secondes</h2>
-          <p className="muted">Combien de notes arriveras-tu à lire en une minute ?</p>
-        </button>
-        <button className="card tile" onClick={() => go('/entrainement/touches')}>
-          <h2>🎹 Trouver les touches</h2>
-          <p className="muted">Repérer les 7 notes sur le clavier, sans partition.</p>
-        </button>
-        <button className="card tile" onClick={() => go('/entrainement/dechiffrage')}>
-          <h2>👀 Déchiffrage</h2>
-          <p className="muted">Des partitions inédites, de plus en plus riches (10 niveaux). Pour apprendre à lire n’importe quel morceau.</p>
-        </button>
-        <button className="card tile" onClick={() => go('/entrainement/rythme')}>
-          <h2>🥁 Rythme</h2>
-          <p className="muted">Tape des rythmes sur n’importe quelle touche, avec le métronome. Une nouvelle suite à chaque fois.</p>
-        </button>
-        <button className="card tile" onClick={() => go('/entrainement/valse')}>
-          <h2>💃 Rythme à 3 temps</h2>
-          <p className="muted">Des rythmes de valse : UN-deux-trois.</p>
-        </button>
-        <button className="card tile" onClick={() => go('/entrainement/oreille')}>
-          <h2>👂 Jouer d’oreille</h2>
-          <p className="muted">Écoute 3 notes, rejoue-les. Comme un perroquet musicien !</p>
-        </button>
-        <button className="card tile" onClick={() => go('/entrainement/pedale')}>
-          <h2>🦶 Pédale</h2>
-          <p className="muted">Changer la pédale juste après l’accord, pour un son lié sans mélange.</p>
-        </button>
-        <button className="card tile" onClick={() => go('/entrainement/nuances')}>
-          <h2>🎚️ Nuances</h2>
-          <p className="muted">Joue doux, moyen ou fort : ton piano MIDI mesure ta force de frappe.</p>
-        </button>
-      </div>
-      <h2>Lecture libre</h2>
-      <div className="grid">
+      <p className="muted">Des exercices courts, à faire quand tu veux, en plus des séances.</p>
+      {([
+        ['Lire', [
+          ['adaptatif', '🎯', 'Lecture adaptée', `20 notes parmi celles que tu as apprises (${pool.map((n) => noteLabel(n, s.settings.notation)).join(', ')}). Celles que tu rates reviennent plus souvent.`, 'violet'],
+          ['defi', '⏱', 'Défi 60 secondes', 'Combien de notes arriveras-tu à lire en une minute ?', 'gold'],
+          ['dechiffrage', '👀', 'Déchiffrage', 'Des partitions inédites, de plus en plus riches (10 niveaux). Pour apprendre à lire n’importe quel morceau.', 'violet'],
+          ['touches', '🎹', 'Trouver les touches', 'Repérer les 7 notes sur le clavier, sans partition.', 'slate'],
+        ]],
+        ['Rythme', [
+          ['rythme', '🥁', 'Rythme', 'Tape des rythmes sur n’importe quelle touche, avec le métronome. Une nouvelle suite à chaque fois.', 'rose'],
+          ['valse', '💃', 'Rythme à 3 temps', 'Des rythmes de valse : UN-deux-trois.', 'rose'],
+        ]],
+        ['Oreille et toucher', [
+          ['oreille', '👂', 'Jouer d’oreille', 'Écoute quelques notes, rejoue-les. Comme un perroquet musicien !', 'green'],
+          ['pedale', '🦶', 'Pédale', 'Changer la pédale juste après l’accord, pour un son lié sans mélange.', 'slate'],
+          ['nuances', '🎚️', 'Nuances', 'Joue doux, moyen ou fort : ton piano MIDI mesure ta force de frappe.', 'gold'],
+        ]],
+      ] as const).map(([group, items]) => (
+        <section key={group} className="practice-group">
+          <h2 className="group-title">{group}</h2>
+          <div className="grid">
+            {items.map(([id, emoji, title, text, hue]) => (
+              <button key={id} className={`card tile practice-tile hue-${hue}`} onClick={() => go(`/entrainement/${id}`)}>
+                <span className="tile-icon" aria-hidden>{emoji}</span>
+                <span className="tile-body">
+                  <strong>{title}</strong>
+                  <span className="muted small">{text}</span>
+                  {id === 'adaptatif' && weak.length > 0 && <span className="small">À travailler : {weak.map((w) => `${noteLabel(w.n, s.settings.notation, true)} (${Math.round(w.rate * 100)} %)`).join(', ')}</span>}
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
+      ))}
+      <h2 className="group-title">Lecture libre</h2>
+      <div className="chips">
         {RANGES.map((r) => (
-          <button key={r.id} className="card tile" onClick={() => go(`/entrainement/${r.id}`)}>
-            <h3>{r.label}</h3>
+          <button key={r.id} className="chip" onClick={() => go(`/entrainement/${r.id}`)}>
+            {r.label}
           </button>
         ))}
       </div>

@@ -14,22 +14,39 @@ import { ProgressPage } from './pages/Progress'
 import { SettingsPage } from './pages/Settings'
 import { SessionPage } from './pages/SessionPage'
 import { BadgeToast } from './components/BadgeToast'
+import { Icon, Logo } from './components/Icon'
 
 // [chemin, icône, libellé, libellé court (barre du bas sur téléphone)]
 const NAV = [
-  ['', '🏠', 'Accueil', 'Accueil'],
-  ['parcours', '🗺️', 'Parcours', 'Parcours'],
-  ['entrainement', '🎯', 'Entraînement', 'Exercices'],
-  ['bibliotheque', '📚', 'Bibliothèque', 'Morceaux'],
-  ['progres', '📈', 'Progrès', 'Progrès'],
-  ['reglages', '⚙️', 'Réglages', 'Réglages'],
+  ['', 'home', 'Accueil', 'Accueil'],
+  ['parcours', 'path', 'Parcours', 'Parcours'],
+  ['entrainement', 'target', 'Entraînement', 'Exercices'],
+  ['bibliotheque', 'library', 'Bibliothèque', 'Morceaux'],
+  ['progres', 'chart', 'Progrès', 'Progrès'],
+  ['reglages', 'settings', 'Réglages', 'Réglages'],
 ] as const
+
+/** Applique le thème clair / sombre (et suit le réglage du système en mode automatique). */
+function useTheme(theme: 'auto' | 'light' | 'dark') {
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)')
+    const apply = () => {
+      const dark = theme === 'dark' || (theme === 'auto' && mq.matches)
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#14121a' : '#f5f0e6')
+    }
+    apply()
+    mq.addEventListener('change', apply)
+    return () => mq.removeEventListener('change', apply)
+  }, [theme])
+}
 
 export default function App() {
   const route = useRoute()
   const midi = useMidiStatus()
   const pedal = usePedal()
-  const appSound = useStore().settings.appSound
+  const { appSound, theme = 'auto' } = useStore().settings
+  useTheme(theme)
   useEffect(() => {
     setMidiThroughApp(appSound)
     if (appSound) void loadPiano()
@@ -61,11 +78,11 @@ export default function App() {
   return (
     <>
       <header className="topbar">
-        <a className="brand" href="#/">🎹<span className="brand-name"> Partition</span></a>
+        <a className="brand" href="#/"><Logo /><span className="brand-name">Partition</span></a>
         <nav className="mainnav">
           {NAV.map(([path, icon, label, short]) => (
             <a key={path} href={`#/${path}`} className={active === path ? 'active' : ''} aria-label={label}>
-              <span className="nav-icon" aria-hidden>{icon}</span>
+              <span className="nav-icon" aria-hidden><Icon name={icon} /></span>
               <span className="nav-long">{label}</span>
               <span className="nav-short" aria-hidden>{short}</span>
             </a>

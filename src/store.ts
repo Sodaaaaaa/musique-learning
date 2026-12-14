@@ -50,6 +50,8 @@ export interface State {
     defaultSessionMin: number
     /** Jouer dans l'appli le son des notes du piano MIDI (casque sur l'appareil). */
     appSound: boolean
+    /** Apparence : suit le téléphone / l'ordinateur, ou forcée en clair / sombre. */
+    theme?: 'auto' | 'light' | 'dark'
   }
   xp: number
   sessions: SessionRecord[]
