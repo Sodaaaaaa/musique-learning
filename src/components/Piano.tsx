@@ -3,7 +3,7 @@
 // Sur un petit écran, les touches gardent une largeur minimale jouable au doigt : le clavier
 // défile alors horizontalement (flèches ◀ ▶) et se recentre tout seul sur les touches à jouer.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { emitNote, usePressedNotes } from '../music/input'
+import { emitNote, useMidiStatus, usePressedNotes } from '../music/input'
 import { isBlackKey, midiLabel } from '../music/notes'
 import { useStore } from '../store'
 
@@ -107,6 +107,27 @@ export function Piano({ from = 48, to = 84, marks = {}, labels, fingers = {} }: 
         </div>
       </div>
       {overflow && <button className="piano-shift right" onClick={() => shift(1)} aria-label="Octave plus aiguë">▶</button>}
+    </div>
+  )
+}
+
+/** Le clavier à l'écran est-il utile en permanence ? Oui sans piano MIDI (c'est l'instrument),
+ *  ou si l'élève l'a demandé ; sinon, avec un vrai piano, on apprend sans regarder un deuxième clavier. */
+export function useScreenPiano(): boolean {
+  const { settings } = useStore()
+  const midi = useMidiStatus()
+  return settings.screenPiano === 'always' || midi.devices.length === 0
+}
+
+/** Clavier d'aide : affiché en permanence seulement s'il est utile (voir useScreenPiano),
+ *  sinon uniquement quand `help` est vrai (après une erreur, pour montrer la bonne touche). */
+export function AssistPiano({ help, ...props }: Props & { help?: boolean }) {
+  const always = useScreenPiano()
+  if (!always && !help) return null
+  return (
+    <div className={always ? undefined : 'piano-help'}>
+      {!always && <p className="small muted">💡 Aide : la bonne touche est allumée.</p>}
+      <Piano {...props} labels={props.labels ?? (always ? undefined : true)} />
     </div>
   )
 }

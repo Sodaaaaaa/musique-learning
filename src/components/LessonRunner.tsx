@@ -75,10 +75,12 @@ export function LessonRunner({ lesson, onDone, doneLabel }: { lesson: Lesson; on
 
   return (
     <div className="lesson-runner">
-      <div className="lesson-meta">
-        <span className="pill">⏱ {lesson.minutes} min</span>
-        <span className="muted">🎯 {lesson.goal}</span>
-      </div>
+      {phase.t === 'step' && phase.i === 0 && (
+        <div className="lesson-meta">
+          <span className="pill">⏱ {lesson.minutes} min</span>
+          <span className="muted">🎯 {lesson.goal}</span>
+        </div>
+      )}
       <div className="lesson-progress" aria-hidden>
         {Array.from({ length: total }, (_, k) => <span key={k} className={k < pos ? 'done' : k === pos ? 'on' : ''} />)}
       </div>
@@ -94,7 +96,7 @@ export function LessonRunner({ lesson, onDone, doneLabel }: { lesson: Lesson; on
             <StepVisual step={step} />
             <div className="actions step-nav">
               {phase.i > 0 && <button className="btn" onClick={() => setPhase({ t: 'step', i: phase.i - 1 })}>← Retour</button>}
-              <button className="btn primary big" onClick={() => setPhase(last ? { t: 'ex', i: 0 } : { t: 'step', i: phase.i + 1 })}>
+              <button data-pedal className="btn primary big" onClick={() => setPhase(last ? { t: 'ex', i: 0 } : { t: 'step', i: phase.i + 1 })}>
                 {last ? 'À toi de jouer ! →' : 'Suivant →'}
               </button>
             </div>
@@ -119,7 +121,7 @@ export function LessonRunner({ lesson, onDone, doneLabel }: { lesson: Lesson; on
                 <p><strong>{Math.round(current * 100)} %</strong> de réussite du premier coup</p>
                 <div className="actions">
                   <button className="btn" onClick={() => { setResults((r) => { const n = [...r]; n.splice(i, 1); return n }); setAttempt((a) => a + 1) }}>Recommencer</button>
-                  <button className="btn primary" onClick={() => afterEx(i)} disabled={starsFor(current) < 1}>Continuer →</button>
+                  <button data-pedal className="btn primary" onClick={() => afterEx(i)} disabled={starsFor(current) < 1}>Continuer →</button>
                 </div>
                 {starsFor(current) < 1 && <p className="muted small">Il faut au moins 50 % pour continuer. Relis la consigne et réessaie, tu vas y arriver !</p>}
               </div>
@@ -129,7 +131,7 @@ export function LessonRunner({ lesson, onDone, doneLabel }: { lesson: Lesson; on
             {ex.kind === 'piece' && current !== undefined && (
               <div className="actions end">
                 {starsFor(current) < 1 && <span className="muted small">Au moins 50 % de précision pour continuer — clique sur Rejouer.</span>}
-                <button className="btn primary" onClick={() => afterEx(i)} disabled={starsFor(current) < 1}>Continuer →</button>
+                <button data-pedal className="btn primary" onClick={() => afterEx(i)} disabled={starsFor(current) < 1}>Continuer →</button>
               </div>
             )}
             <p className="small"><button className="link" onClick={() => setPhase({ t: 'step', i: 0 })}>↺ Relire les explications</button></p>
@@ -149,7 +151,7 @@ export function LessonRunner({ lesson, onDone, doneLabel }: { lesson: Lesson; on
           {lesson.tipId && tipById(lesson.tipId) && <TipCard tip={tipById(lesson.tipId)!} compact />}
           <div className="actions">
             <button className="btn" onClick={() => { setResults([]); setPhase({ t: 'step', i: 0 }) }}>Refaire la leçon</button>
-            {onDone && <button className="btn primary big" onClick={() => onDone(lessonAcc)}>{doneLabel ?? 'Continuer →'}</button>}
+            {onDone && <button data-pedal className="btn primary big" onClick={() => onDone(lessonAcc)}>{doneLabel ?? 'Continuer →'}</button>}
           </div>
         </section>
       )}

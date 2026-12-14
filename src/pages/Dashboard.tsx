@@ -76,7 +76,7 @@ export function Dashboard() {
                 )
               })()}
               <div className="actions" style={{ marginTop: 12 }}>
-                <button className="btn primary big" onClick={() => go('/seance')}>Reprendre la séance →</button>
+                <button data-pedal className="btn primary big" onClick={() => go('/seance')}>Reprendre la séance →</button>
               </div>
               <p className="small muted">
                 Ou en libre : {next && <><a href={`#/lecon/${next.id}`}>leçon suivante</a> · </>}

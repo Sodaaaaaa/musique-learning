@@ -57,6 +57,8 @@ export interface State {
     theme?: 'auto' | 'light' | 'dark'
     /** Batterie d'accompagnement en mode tempo. */
     drums?: boolean
+    /** Clavier à l'écran : 'auto' = seulement sans piano MIDI (ou en aide), 'always' = toujours. */
+    screenPiano?: 'auto' | 'always'
   }
   xp: number
   sessions: SessionRecord[]

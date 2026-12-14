@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { initPianoNav } from './ui/pianoNav'
 import { initComputerKeyboard, initMidi, setMidiThroughApp, useMidiStatus, usePedal } from './music/input'
 import { loadPiano, unlockAudioOnGesture } from './music/audio'
 import { useStore } from './store'
@@ -56,6 +57,7 @@ export default function App() {
   useEffect(() => {
     void initMidi()
     initComputerKeyboard()
+    initPianoNav()
     unlockAudioOnGesture()
     initAuth()
   }, [])

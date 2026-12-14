@@ -66,7 +66,7 @@ export function SessionStarter({ compact }: { compact?: boolean }) {
           ))}
         </ol>
       </div>
-      <button className="btn primary big" onClick={() => { startSession(min, plan); go('/seance') }}>
+      <button data-pedal className="btn primary big" onClick={() => { startSession(min, plan); go('/seance') }}>
         Commencer la séance
       </button>
     </div>
@@ -124,7 +124,7 @@ export function SessionEndModal() {
             </button>
           ))}
         </div>
-        <button className="btn primary" onClick={close(() => endSession())}>
+        <button data-pedal className="btn primary" onClick={close(() => endSession())}>
           Terminer la session
         </button>
       </div>

@@ -62,7 +62,7 @@ export function PracticePage({ sub }: { sub?: string }) {
             {sub === 'defi' && <> · <strong>{result.correct}</strong> notes en 60 secondes</>}
           </p>
           <div className="actions">
-            <button className="btn primary" onClick={again}>Encore !</button>
+            <button data-pedal className="btn primary" onClick={again}>Encore !</button>
             <button className="btn" onClick={() => go('/entrainement')}>Autre exercice</button>
           </div>
         </div>

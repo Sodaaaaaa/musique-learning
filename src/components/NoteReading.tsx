@@ -5,7 +5,7 @@ import { successSound } from '../music/audio'
 import { useNoteInput } from '../music/input'
 import { noteLabel, noteToMidi } from '../music/notes'
 import { getState, recordNote, useStore } from '../store'
-import { Piano, type KeyMark } from './Piano'
+import { AssistPiano, type KeyMark } from './Piano'
 import { StaffNote } from './StaffNote'
 
 interface Props {
@@ -125,7 +125,7 @@ export function NoteReading({ pool, rounds = 12, durationSec, onFinish }: Props)
           'Quelle est cette note ? Joue-la sur ton piano.'
         )}
       </p>
-      <Piano from={from} to={to} marks={marks} labels={errors > 0 ? true : undefined} />
+      <AssistPiano from={from} to={to} marks={marks} labels={errors > 0 ? true : undefined} help={errors > 0} />
       <p className="muted small">Joue la note à la bonne hauteur. Repère : le Do central est marqué d’un point sur le clavier.</p>
     </div>
   )

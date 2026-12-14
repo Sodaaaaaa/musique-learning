@@ -4,7 +4,7 @@ import { successSound } from '../music/audio'
 import { useNoteInput } from '../music/input'
 import { midiLetter, noteLabel, noteToMidi, type Letter } from '../music/notes'
 import { recordNote, useStore } from '../store'
-import { Piano, type KeyMark } from './Piano'
+import { AssistPiano, type KeyMark } from './Piano'
 
 interface Props {
   targets: Letter[]
@@ -65,7 +65,7 @@ export function KeyFinder({ targets, rounds, onFinish }: Props) {
         Joue un <strong>{noteLabel(target, settings.notation)}</strong>
       </p>
       <p className="muted">{errors > 0 ? 'Les bonnes touches sont en jaune.' : 'N’importe lequel sur le clavier.'}</p>
-      <Piano from={48} to={83} marks={marks} labels={errors > 0} />
+      <AssistPiano from={48} to={83} marks={marks} labels={errors > 0} help={errors > 0} />
     </div>
   )
 }

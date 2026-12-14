@@ -30,7 +30,7 @@ export function PathPage() {
         </div>
         <div className="bar"><span style={{ width: `${(doneCount / ALL_LESSONS.length) * 100}%` }} /></div>
         {next && (
-          <button className="btn primary" onClick={() => go(`/lecon/${next.id}`)}>
+          <button data-pedal className="btn primary" onClick={() => go(`/lecon/${next.id}`)}>
             Continuer : {next.title} →
           </button>
         )}
@@ -130,14 +130,14 @@ export function PlacementPage({ unitId }: { unitId: string }) {
         <div className="card result-card">
           <p><strong>{Math.round(res * 100)} %</strong> : bravo, tu peux commencer ici ! 🎉</p>
           <div className="actions">
-            <button className="btn primary" onClick={() => { skipBefore(unit.lessons[0].id); go(`/lecon/${unit.lessons[0].id}`) }}>Commencer « {unit.lessons[0].title} » →</button>
+            <button data-pedal className="btn primary" onClick={() => { skipBefore(unit.lessons[0].id); go(`/lecon/${unit.lessons[0].id}`) }}>Commencer « {unit.lessons[0].title} » →</button>
           </div>
         </div>
       ) : (
         <div className="card result-card">
           <p><strong>{Math.round(res * 100)} %</strong> : presque ! Il faut {Math.round(PASS * 100)} %. Les leçons d’avant vont vite si tu les connais déjà.</p>
           <div className="actions">
-            <button className="btn primary" onClick={() => { setRes(null); setRun((r) => r + 1) }}>Réessayer</button>
+            <button data-pedal className="btn primary" onClick={() => { setRes(null); setRun((r) => r + 1) }}>Réessayer</button>
             <button className="btn" onClick={() => go('/parcours')}>Retour au parcours</button>
           </div>
         </div>

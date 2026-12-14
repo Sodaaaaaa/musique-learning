@@ -61,6 +61,11 @@ export function SettingsPage() {
           <input type="checkbox" checked={settings.keyboardLabels} onChange={(e) => updateSettings({ keyboardLabels: e.target.checked })} />
           Afficher le nom des notes sur le clavier à l’écran
         </label>
+        <label className="check">
+          <input type="checkbox" checked={settings.screenPiano === 'always'} onChange={(e) => updateSettings({ screenPiano: e.target.checked ? 'always' : 'auto' })} />
+          Toujours afficher le clavier à l’écran (sinon, avec un piano MIDI branché, il n’apparaît que pour t’aider)
+        </label>
+        <p className="muted small">🦶 Avec ton piano, la <strong>pédale</strong> (ou la touche <kbd>Entrée</kbd>) appuie sur le bouton principal : Suivant, Jouer, Continuer…</p>
       </section>
 
       <section className="card">

@@ -68,7 +68,7 @@ export const CURRICULUM: Unit[] = [
           {
             title: 'Au centre du clavier',
             text: [
-              'Assieds-toi **face au milieu du clavier** : le Do central (marqué d’un point bleu à l’écran) est à peu près devant ton nombril.',
+              'Assieds-toi **face au milieu du clavier** : le Do central (marqué d’un point bleu sur le clavier ci-dessous) est à peu près devant ton nombril.',
               'Assieds-toi sur la **moitié avant du siège**, les **pieds à plat** au sol. Le dos est droit mais pas raide.',
             ],
           },
@@ -101,7 +101,7 @@ export const CURRICULUM: Unit[] = [
             pieceId: 'cinq-doigts',
             mode: 'wait',
             hands: 'right',
-            howto: 'Pose le **pouce (1) sur le Do central**, puis un doigt par touche jusqu’au petit doigt (5). Ne t’occupe pas encore des signes sur la partition : **suis la touche qui s’allume** et le chiffre du doigt dessus. Lentement, main arrondie.',
+            howto: 'Pose le **pouce (1) sur le Do central**, puis un doigt par touche jusqu’au petit doigt (5). Lis le **nom écrit sous chaque note** et le **chiffre du doigt** au-dessus. Si tu bloques, le clavier s’affiche à l’écran pour te montrer la touche. Lentement, main arrondie.',
           },
         ],
         recap: ['Assis au centre, avant-bras à l’horizontale.', 'Main arrondie, on joue avec le bout des doigts.', 'Pouce = 1 … petit doigt = 5.'],

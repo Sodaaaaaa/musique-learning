@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
 import { audioNow, click, drumBeat, playNote, successSound } from '../music/audio'
 import { isPedalDown, onPedal, pedalDetected, usePedal, type PedalEvent } from '../music/input'
-import { useNoteInput } from '../music/input'
+import { useMidiStatus, useNoteInput } from '../music/input'
 import { extractPedalMarks } from '../music/musicxml'
 import { midiLabel } from '../music/notes'
 import { getState, recordNote, recordPieceRun, recordPieceRunPedal, starsFor, updateSettings, useStore } from '../store'
@@ -12,6 +12,7 @@ import { Piano, type KeyMark } from './Piano'
 import { Stars } from './Stars'
 import { TimingChart, type Hit } from './TimingChart'
 import { celebrate } from '../ui/celebrate'
+import { usePedalNavBlock } from '../ui/pianoNav'
 import { JUDGES, JUDGE_LABEL, emptyCounts, fmtScore, judgeTiming, scoreCard, type Judge, type ScoreCard } from '../music/scoring'
 
 export type Hands = 'both' | 'right' | 'left'
@@ -110,6 +111,8 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
   const [autoOther, setAutoOther] = useState(true)
   const [showNames, setShowNames] = useState(!rhythmOnly)
   const [optionsOpen, setOptionsOpen] = useState(false)
+  const [pianoOpen, setPianoOpen] = useState<boolean | null>(null)
+  const hasMidi = useMidiStatus().devices.length > 0
   const [showHints, setShowHints] = useState(true)
   const [fingerings, setFingerings] = useState(true)
   const [loopOn, setLoopOn] = useState(false)
@@ -294,8 +297,8 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
       osmdRef.current = new OpenSheetMusicDisplay(el, {
         autoResize: false,
         backend: 'svg',
-        drawTitle: true,
-        drawComposer: true,
+        drawTitle: false,
+        drawComposer: false,
         drawPartNames: false,
         drawMeasureNumbers: true,
         autoBeam: true,
@@ -311,6 +314,9 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
           if (t && t > 20 && t < 300) setBaseTempo(Math.round(t))
         }
         osmd.EngravingRules.RenderFingerings = fingerings
+        // Sans titre affiché, on resserre les marges du haut et du bas (moins de défilement).
+        osmd.EngravingRules.PageTopMargin = 2
+        osmd.EngravingRules.PageBottomMargin = 1
         render()
         setRunStatus('idle')
       })
@@ -850,13 +856,23 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
     return { label, ok: !running || action === 'change' || want === pedalDown }
   })()
   const effectiveTempo = Math.round(baseTempo * (tempoPct / 100))
+  const handsLabel = hands === 'both' ? 'Deux mains' : hands === 'right' ? 'Main droite' : 'Main gauche'
+  const summary = rhythmOnly
+    ? `Rythme · ♩ ${effectiveTempo}`
+    : [printed ? '📄 Partition imprimée' : mode === 'wait' ? 'Attente' : 'Tempo', handsLabel, `♩ ${effectiveTempo}`, loopOn ? `boucle ${loopFrom}–${loopTo}` : ''].filter(Boolean).join(' · ')
+  // Clavier à l'écran : indispensable sans piano MIDI ; avec un vrai piano, il n'apparaît qu'en aide
+  // (une fausse note en mode attente l'affiche avec la touche à jouer et son nom).
+  const pianoBase = pianoOpen ?? (settings.screenPiano === 'always' || !hasMidi)
+  const helping = !pianoBase && status === 'playing' && mode === 'wait' && r.stepWrong.has(r.i)
+  usePedalNavBlock(running)
+  const showPiano = !printed && !rhythmOnly && (pianoBase || helping)
 
   return (
     <div className="player">
       <div className="player-toolbar">
         <div className="group">
           {!running ? (
-            <button className="btn primary" onClick={start} disabled={status === 'loading' || status === 'error'}>
+            <button className="btn primary" data-pedal onClick={start} disabled={status === 'loading' || status === 'error'}>
               ▶ {status === 'done' ? 'Rejouer' : 'Jouer'}
             </button>
           ) : (
@@ -868,51 +884,50 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
             🔊 Écouter
           </button>
         </div>
-        {!rhythmOnly && (
-          <button className={`btn small printed-toggle ${printed ? 'on' : ''}`} onClick={() => { setPrinted((p) => !p); resetColors(); setResult(null); setFeedback(null) }} disabled={running} aria-pressed={printed} title="Comme sur une partition papier : pas de curseur, pas de défilement, pas d’aide, au tempo">
-            📄 Partition imprimée
-          </button>
-        )}
-        {!lockMode && !printed && (
-          <div className="group seg" role="radiogroup" aria-label="Mode">
-            <button className={mode === 'wait' ? 'on' : ''} onClick={() => setMode('wait')} disabled={running}>Attente</button>
-            <button className={mode === 'tempo' ? 'on' : ''} onClick={() => setMode('tempo')} disabled={running}>Tempo</button>
-          </div>
-        )}
-        {!rhythmOnly && <div className="group seg" role="radiogroup" aria-label="Mains">
-          <button className={hands === 'left' ? 'on' : ''} onClick={() => setHands('left')} disabled={running}><span className="hide-xs">Main </span>gauche</button>
-          <button className={hands === 'both' ? 'on' : ''} onClick={() => setHands('both')} disabled={running}><span className="hide-xs">Deux mains</span><span className="show-xs">2 mains</span></button>
-          <button className={hands === 'right' ? 'on' : ''} onClick={() => setHands('right')} disabled={running}><span className="hide-xs">Main </span>droite</button>
-        </div>}
-        <label className="group tempo">
-          Tempo {effectiveTempo}
-          <input type="range" min={30} max={120} step={5} value={tempoPct} onChange={(e) => setTempoPct(Number(e.target.value))} disabled={running} />
-          {tempoPct}%
-        </label>
-        {mode === 'tempo' && !rhythmOnly && (
-          <button className={`btn small drums-toggle ${drums ? 'on' : ''}`} onClick={() => updateSettings({ drums: !drums })} aria-pressed={drums} title="Une batterie t’accompagne en rythme">
-            🥁 Batterie
-          </button>
-        )}
-        <button className="btn small options-toggle" onClick={() => setOptionsOpen((o) => !o)} aria-expanded={optionsOpen}>
-          ⚙️ Options {optionsOpen ? '▴' : '▾'}
+        <span className="player-summary">{summary}</span>
+        <button className={`btn small settings-toggle ${optionsOpen ? 'on' : ''}`} onClick={() => setOptionsOpen((o) => !o)} aria-expanded={optionsOpen} disabled={running}>
+          ⚙️ Réglages {optionsOpen ? '▴' : '▾'}
         </button>
       </div>
-      <div className={`player-toolbar small ${optionsOpen ? 'open' : ''}`}>
-        {!rhythmOnly && <label><input type="checkbox" checked={showNames} onChange={(e) => setShowNames(e.target.checked)} /> Noms des notes</label>}
-        {!rhythmOnly && <label><input type="checkbox" checked={showHints} onChange={(e) => { setShowHints(e.target.checked); if (!e.target.checked) setMarks({}) }} /> Touches à jouer</label>}
-        {!rhythmOnly && <label><input type="checkbox" checked={fingerings} onChange={(e) => setFingerings(e.target.checked)} disabled={running} /> Doigtés</label>}
-        <label><input type="checkbox" checked={metronome} onChange={(e) => setMetronome(e.target.checked)} /> Métronome</label>
-        {!rhythmOnly && <label title="Une batterie t’accompagne en mode tempo et quand tu écoutes"><input type="checkbox" checked={drums} onChange={(e) => updateSettings({ drums: e.target.checked })} /> 🥁 Batterie</label>}
-        <label title="Après chaque passage réussi à 90 % ou plus en mode tempo, le tempo monte de 5 %"><input type="checkbox" checked={ramp} onChange={(e) => setRamp(e.target.checked)} /> Tempo progressif</label>
-        {!rhythmOnly && <label><input type="checkbox" checked={autoOther} onChange={(e) => setAutoOther(e.target.checked)} /> L’appli joue l’autre main</label>}
-        <label>
-          <input type="checkbox" checked={loopOn} onChange={(e) => setLoopOn(e.target.checked)} disabled={running} /> Boucle mesures
-          <input type="number" min={1} max={measureCount} value={loopFrom} onChange={(e) => setLoopFrom(Number(e.target.value))} disabled={running || !loopOn} />
-          à
-          <input type="number" min={loopFrom} max={measureCount} value={loopTo} onChange={(e) => setLoopTo(Number(e.target.value))} disabled={running || !loopOn} />
-        </label>
-      </div>
+      {optionsOpen && !running && (
+        <div className="player-settings">
+          <div className="row">
+            {!lockMode && !printed && (
+              <div className="group seg" role="radiogroup" aria-label="Mode">
+                <button className={mode === 'wait' ? 'on' : ''} onClick={() => setMode('wait')}>Attente</button>
+                <button className={mode === 'tempo' ? 'on' : ''} onClick={() => setMode('tempo')}>Tempo</button>
+              </div>
+            )}
+            {!rhythmOnly && <div className="group seg" role="radiogroup" aria-label="Mains">
+              <button className={hands === 'left' ? 'on' : ''} onClick={() => setHands('left')}><span className="hide-xs">Main </span>gauche</button>
+              <button className={hands === 'both' ? 'on' : ''} onClick={() => setHands('both')}><span className="hide-xs">Deux mains</span><span className="show-xs">2 mains</span></button>
+              <button className={hands === 'right' ? 'on' : ''} onClick={() => setHands('right')}><span className="hide-xs">Main </span>droite</button>
+            </div>}
+            <label className="group tempo">
+              Tempo {effectiveTempo}
+              <input type="range" min={30} max={120} step={5} value={tempoPct} onChange={(e) => setTempoPct(Number(e.target.value))} />
+              {tempoPct}%
+            </label>
+          </div>
+          <div className="row checks">
+            {!rhythmOnly && <label title="Comme sur une partition papier : pas de curseur, pas de défilement, pas d’aide, au tempo"><input type="checkbox" checked={printed} onChange={() => { setPrinted((p) => !p); resetColors(); setResult(null); setFeedback(null) }} /> 📄 Partition imprimée</label>}
+            {!rhythmOnly && <label><input type="checkbox" checked={showNames} onChange={(e) => setShowNames(e.target.checked)} /> Noms des notes</label>}
+            {!rhythmOnly && <label><input type="checkbox" checked={fingerings} onChange={(e) => setFingerings(e.target.checked)} /> Doigtés</label>}
+            {!rhythmOnly && !printed && <label title="Sans piano MIDI, le clavier reste toujours affiché pour pouvoir jouer"><input type="checkbox" checked={pianoBase} onChange={(e) => setPianoOpen(e.target.checked)} /> 🎹 Clavier à l’écran</label>}
+            {!rhythmOnly && pianoBase && <label><input type="checkbox" checked={showHints} onChange={(e) => { setShowHints(e.target.checked); if (!e.target.checked) setMarks({}) }} /> Touches allumées</label>}
+            <label><input type="checkbox" checked={metronome} onChange={(e) => setMetronome(e.target.checked)} /> Métronome</label>
+            {!rhythmOnly && <label title="Une batterie t’accompagne en mode tempo et quand tu écoutes"><input type="checkbox" checked={drums} onChange={(e) => updateSettings({ drums: e.target.checked })} /> 🥁 Batterie</label>}
+            <label title="Après chaque passage réussi à 90 % ou plus en mode tempo, le tempo monte de 5 %"><input type="checkbox" checked={ramp} onChange={(e) => setRamp(e.target.checked)} /> Tempo progressif</label>
+            {!rhythmOnly && <label><input type="checkbox" checked={autoOther} onChange={(e) => setAutoOther(e.target.checked)} /> L’appli joue l’autre main</label>}
+            <label>
+              <input type="checkbox" checked={loopOn} onChange={(e) => setLoopOn(e.target.checked)} /> Boucle mesures
+              <input type="number" min={1} max={measureCount} value={loopFrom} onChange={(e) => setLoopFrom(Number(e.target.value))} disabled={!loopOn} />
+              à
+              <input type="number" min={loopFrom} max={measureCount} value={loopTo} onChange={(e) => setLoopTo(Number(e.target.value))} disabled={!loopOn} />
+            </label>
+          </div>
+        </div>
+      )}
 
       {printed && status !== 'done' && (
         <p className="small muted printed-tip">
@@ -985,7 +1000,12 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
           )}
         </div>
       )}
-      {!printed && <Piano from={range[0]} to={range[1]} marks={marks} fingers={fingerMarks} />}
+      {showPiano && (
+        <div className={helping ? 'piano-help' : undefined}>
+          {helping && <p className="small muted">💡 Aide : la touche à jouer est allumée.</p>}
+          <Piano from={range[0]} to={range[1]} marks={marks} fingers={fingerMarks} labels={helping || undefined} />
+        </div>
+      )}
     </div>
   )
 }

@@ -5,7 +5,7 @@ import { audioNow, playNote, successSound } from '../music/audio'
 import { useNoteInput } from '../music/input'
 import { midiLabel, noteToMidi } from '../music/notes'
 import { recordNote, useStore } from '../store'
-import { Piano, type KeyMark } from './Piano'
+import { AssistPiano, type KeyMark } from './Piano'
 
 interface Props {
   pool: string[]
@@ -109,7 +109,7 @@ export function EarTraining({ pool, length, rounds, onFinish }: Props) {
         <button className="btn" onClick={() => play(seq)}>🔊 Réécouter</button>
       </div>
       {reveal && <p className="small">Indice : c’est un <strong>{midiLabel(seq[pos], settings.notation)}</strong> (touche allumée).</p>}
-      <Piano from={Math.min(48, lo - (lo % 12))} to={Math.max(72, hi + (11 - (hi % 12)))} marks={marks} labels={reveal || undefined} />
+      <AssistPiano from={Math.min(48, lo - (lo % 12))} to={Math.max(72, hi + (11 - (hi % 12)))} marks={marks} labels={reveal || undefined} help={reveal} />
       <p className="muted small">Astuce : chante la note dans ta tête. Plus haut que le Do ? Va vers la droite.</p>
     </div>
   )

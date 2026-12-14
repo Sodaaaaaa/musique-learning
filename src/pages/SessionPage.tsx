@@ -36,7 +36,7 @@ function PlanExercise({ item, onDone }: { item: Extract<PlanItem, { kind: 'exerc
           </p>
           <div className="actions">
             <button className="btn" onClick={() => { setAcc(null); setAttempt((n) => n + 1) }}>Recommencer</button>
-            <button className="btn primary big" onClick={() => onDone(acc)}>Étape suivante →</button>
+            <button data-pedal className="btn primary big" onClick={() => onDone(acc)}>Étape suivante →</button>
           </div>
         </div>
       ) : (
@@ -45,7 +45,7 @@ function PlanExercise({ item, onDone }: { item: Extract<PlanItem, { kind: 'exerc
       {ex.kind === 'piece' && acc !== null && (
         <div className="actions end">
           <span className="muted small">Tu peux rejouer pour améliorer ton score.</span>
-          <button className="btn primary" onClick={() => onDone(acc)}>Étape suivante →</button>
+          <button data-pedal className="btn primary" onClick={() => onDone(acc)}>Étape suivante →</button>
         </div>
       )}
     </section>
@@ -98,7 +98,7 @@ export function SessionPage() {
             <button key={m} className="chip" onClick={() => extendWithPlan(m)}>+ {m} min</button>
           ))}
         </div>
-        <button className="btn primary big" onClick={() => { endSession(); go('/') }}>Terminer la séance</button>
+        <button data-pedal className="btn primary big" onClick={() => { endSession(); go('/') }}>Terminer la séance</button>
       </section>
     )
   } else if (item.kind === 'tip') {
@@ -108,7 +108,7 @@ export function SessionPage() {
         <p className="muted small">💡 {item.label}</p>
         {tip && <TipCard tip={tip} />}
         <div className="actions end">
-          <button className="btn primary big" onClick={() => completePlanStep(1)}>C’est noté, on continue →</button>
+          <button data-pedal className="btn primary big" onClick={() => completePlanStep(1)}>C’est noté, on continue →</button>
         </div>
       </section>
     )

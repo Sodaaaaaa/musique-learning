@@ -6,7 +6,7 @@ import { audioNow, playNote, successSound } from '../music/audio'
 import { useNoteInput } from '../music/input'
 import { midiLabel, noteLabel, noteToMidi, splitClef } from '../music/notes'
 import { recordQuiz, useStore } from '../store'
-import { Piano } from './Piano'
+import { AssistPiano, type KeyMark } from './Piano'
 import { StaffNote } from './StaffNote'
 
 const ANSWER_KEYS = [0, 2, 4, 5] // Do, Ré, Mi, Fa = réponses 1 à 4
@@ -114,6 +114,14 @@ export function Quiz({ lessonIds, count = 6, onFinish }: { lessonIds: string[]; 
 
   if (!quiz.length) return <p className="muted">Pas encore de quiz : termine d’abord quelques leçons.</p>
 
+  // Après une erreur, le clavier montre la bonne réponse (note, touche ou accord).
+  const helpMarks: Record<number, KeyMark> = {}
+  if (verdict && !verdict.ok && q) {
+    if (q.kind === 'note') helpMarks[noteToMidi(splitClef(q.note)[0])] = 'hint'
+    else if (q.kind === 'key') helpMarks[60 + q.pc] = 'hint'
+    else if (q.kind === 'chord') q.pcs.forEach((p) => (helpMarks[60 + p] = 'hint'))
+  }
+
   if (finished) {
     const good = answers.filter(Boolean).length
     const weak = [...new Set(quiz.filter((_, k) => !answers[k]).map((x) => x.lessonId))]
@@ -178,11 +186,11 @@ export function Quiz({ lessonIds, count = 6, onFinish }: { lessonIds: string[]; 
           <div className={`quiz-verdict ${verdict.ok ? 'ok' : 'ko'}`}>
             <strong>{verdict.ok ? '✓' : '✗'} {verdict.msg}</strong>
             {q.kind === 'melody' && <button className="btn small" onClick={() => { const t = audioNow(); q.midis.forEach((m, k) => playNote(m, 0.45, t + 0.05 + k * 0.5, 0.5)) }}>🔊 Écouter</button>}
-            <button className="btn primary" onClick={next}>{i + 1 >= quiz.length ? 'Voir le résultat' : 'Question suivante →'}</button>
+            <button data-pedal className="btn primary" onClick={next}>{i + 1 >= quiz.length ? 'Voir le résultat' : 'Question suivante →'}</button>
           </div>
         )}
       </section>
-      <Piano from={48} to={84} />
+      <AssistPiano from={48} to={84} marks={helpMarks} help={Object.keys(helpMarks).length > 0} />
     </div>
   )
 }
