@@ -151,6 +151,7 @@ export function PiecePage({ id }: { id: string }) {
           initialTempoPct={setup?.tempoPct}
           printed={setup?.printed}
           section={setup?.section}
+          scored
           onFinish={(r) => recordExercise({ pieceId: id, accuracy: r.accuracy })}
         />
       )}

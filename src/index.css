@@ -851,3 +851,25 @@ input[type='checkbox'], input[type='range'] { accent-color: var(--accent); }
 /* ---- Navigation à la pédale ---- */
 html.pedal-nav [data-pedal]:not(:disabled)::after { content: '🦶'; font-size: 0.8em; margin-left: 8px; opacity: 0.75; }
 [data-pedal].pedal-pressed { transform: scale(0.96); filter: brightness(1.1); }
+
+/* ---- Score discret (une ligne) ---- */
+.score-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; width: 100%; font-size: 0.92rem; font-variant-numeric: tabular-nums; padding: 2px 0; }
+.score-line .rank { font-size: 1.5rem; min-width: 0; animation: none; filter: none; text-shadow: none; }
+.score-line .rank-SS { color: var(--brass, #b8862b); background: none; -webkit-text-fill-color: currentColor; }
+.score-line .rank-S { color: var(--brass, #b8862b); }
+.score-line .rank-A { color: #2f9e62; }
+.score-line .rank-B { color: #3b7dd8; }
+.score-line .rank-C { color: #8b5cf6; }
+.score-line .rank-D { color: #d9534f; }
+.score-line .score-num { font-size: 1.05rem; font-weight: 700; }
+.score-line .new-record { color: var(--brass, #b8862b); font-weight: 700; }
+.score-line .judges { flex-basis: 100%; font-size: 0.82rem; color: var(--muted); }
+.score-line .jc b, .live-judge .judge { -webkit-text-fill-color: currentColor; background: none; }
+.score-line .j-max b, .live-judge .j-max { color: var(--brass, #b8862b); }
+.score-line .j-300 b, .live-judge .j-300 { color: #c08a12; }
+.score-line .j-200 b, .live-judge .j-200 { color: #2f9e62; }
+.score-line .j-100 b, .live-judge .j-100 { color: #3b7dd8; }
+.score-line .j-50 b, .live-judge .j-50 { color: var(--muted); }
+.live-judge { background: none; padding: 0 4px; min-width: 90px; gap: 6px; }
+.live-judge .judge { font-size: 0.85rem; font-weight: 800; animation-duration: .25s; }
+.live-judge .combo { color: var(--muted); font-size: 0.82rem; font-weight: 700; }

@@ -24,7 +24,7 @@ export function rhythmPiece(patterns: string[], bars: number, tempo = 70, beats 
   return { id: 'rythme', title: 'Rythme', composer: 'Tape sur n’importe quelle touche', level: 1, tempo, beats, beatType, rh }
 }
 
-export function ExerciseView({ ex, onFinish }: { ex: Exercise; onFinish: (acc: number, details?: { correct: number; total: number }) => void }) {
+export function ExerciseView({ ex, onFinish, scored }: { ex: Exercise; scored?: boolean; onFinish: (acc: number, details?: { correct: number; total: number }) => void }) {
   // Pour le rythme : une nouvelle suite à chaque essai (le composant parent change de clé).
   const sightPiece = useMemo(() => (ex.kind === 'sight' ? genSight(ex.level) : null), [ex])
   const rhythmXml = useMemo(() => (ex.kind === 'rhythm' ? pieceToMusicXml(rhythmPiece(ex.patterns, ex.bars, ex.tempo, ex.beats, ex.beatType)) : ''), [ex])
@@ -53,6 +53,7 @@ export function ExerciseView({ ex, onFinish }: { ex: Exercise; onFinish: (acc: n
       section={ex.measures}
       pieceId={ex.pieceId}
       printed={ex.printed}
+      scored={scored}
       lockMode
       onFinish={(r) => onFinish(r.accuracy)}
     />

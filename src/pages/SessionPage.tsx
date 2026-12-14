@@ -40,7 +40,7 @@ function PlanExercise({ item, onDone }: { item: Extract<PlanItem, { kind: 'exerc
           </div>
         </div>
       ) : (
-        <ExerciseView key={attempt} ex={ex} onFinish={finish} />
+        <ExerciseView key={attempt} ex={ex} onFinish={finish} scored />
       )}
       {ex.kind === 'piece' && acc !== null && (
         <div className="actions end">
