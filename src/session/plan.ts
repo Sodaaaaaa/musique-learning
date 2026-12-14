@@ -110,7 +110,8 @@ const genReading: ExGen = (k, s, budget) => {
 
 const genKeys: ExGen = (k, _s, budget) => {
   // Utile au début ; une fois tout le clavier connu, la lecture et le déchiffrage prennent le relais.
-  if (k.letters.size < 1 || k.notes.size >= 16) return null
+  // Il faut au moins 3 notes à chercher (16 fois « Joue un Do », ça n'apprend rien).
+  if (k.letters.size < 3 || k.notes.size >= 16) return null
   const rounds = Math.min(16, Math.max(6, Math.round((budget * 60) / 6)))
   const ex: Exercise = { kind: 'keys', title: 'Trouver les touches', targets: [...k.letters], rounds, howto: 'Repère les groupes de 2 et 3 touches noires pour trouver chaque note.' }
   return { kind: 'exercise', ex, minutes: keysMinutes(rounds), why: 'Pour trouver les notes sur le clavier sans réfléchir.' }
@@ -211,7 +212,7 @@ const genRhythm: ExGen = (k, _s, _b, seed) => {
 
 const genEar: ExGen = (k) => {
   if (k.ear.size < 2) return null
-  const ex: Exercise = { kind: 'ear', title: 'Oreille', pool: [...k.ear], length: k.earLength, rounds: 6, howto: 'Écoute le Do puis la ou les notes suivantes, et retrouve-les au clavier.' }
+  const ex: Exercise = { kind: 'ear', title: 'Oreille', pool: [...k.ear], length: k.earLength, rounds: 6, howto: 'L’appli joue le **Do** (le repère), puis une ou plusieurs **notes mystère** : joue seulement les notes mystère, pas le Do.' }
   return { kind: 'exercise', ex, minutes: exerciseMinutes(ex), why: 'Pour relier ce que tu entends à ce que tu joues.' }
 }
 
@@ -239,7 +240,8 @@ const exKey = (ex: Exercise) => (ex.kind === 'piece' ? `piece:${ex.pieceId}` : e
 export function buildPlan(s: State, minutes: number, seed = s.sessions.length, after: PlanItem[] = []): PlanItem[] {
   const plan: PlanItem[] = []
   const cont = after.length > 0
-  const usedTips: string[] = []
+  // Conseils déjà vus dans la séance (si elle est prolongée) : on ne les répète pas.
+  const usedTips: string[] = after.flatMap((p) => (p.kind === 'tip' ? [p.tipId] : []))
   const tip = (cats: TipCategory[], label: string, k: number) => {
     const t = pickTip(cats, seed * 3 + k, usedTips)
     usedTips.push(t.id)
@@ -269,7 +271,10 @@ export function buildPlan(s: State, minutes: number, seed = s.sessions.length, a
   //  - quelques-unes par leurs exercices (sans réexplication, sauf si ça coince) ;
   //  - les autres par un quiz joué au piano.
   const hasEx = (id: string) => (lessonById(id)?.exercises.length ?? 0) > 0
-  const due = dueLessons(s, () => true).sort((a, b) => Number(!!s.lessonReview?.[b]?.failed) - Number(!!s.lessonReview?.[a]?.failed))
+  // Les ratées d'abord, puis les plus fragiles (moins bon score).
+  const due = dueLessons(s, () => true).sort(
+    (a, b) => Number(!!s.lessonReview?.[b]?.failed) - Number(!!s.lessonReview?.[a]?.failed) || (s.lessons[a]?.best ?? 0) - (s.lessons[b]?.best ?? 0),
+  )
   const maxExReviews = cont || minutes < 10 ? 0 : minutes < 20 ? 1 : minutes < 45 ? 2 : 3
   const exReviews: string[] = []
   for (const id of due) {
@@ -282,6 +287,7 @@ export function buildPlan(s: State, minutes: number, seed = s.sessions.length, a
     plan.push({ kind: 'lesson', lessonId: id, minutes: m, review: true })
     remaining -= m
   }
+  const reviewedKinds = exReviews.flatMap((id) => reviewExercises(lessonById(id)!, s)).filter((e) => e.kind !== 'piece')
   const dueQuiz = due.filter((id) => hasQuiz(id) && !exReviews.includes(id))
   if (!cont && dueQuiz.length && minutes >= 10) {
     const ids = dueQuiz.slice(0, minutes >= 30 ? 4 : 3)
@@ -308,8 +314,9 @@ export function buildPlan(s: State, minutes: number, seed = s.sessions.length, a
   // Nombre maximum de chaque type d'exercice dans une séance (évite les répétitions),
   // en comptant ce qui a déjà été fait si la séance est prolongée.
   const total = minutes + after.reduce((t, p) => t + p.minutes, 0)
-  const caps: Record<string, number> = { reading: total >= 45 ? 4 : total >= 30 ? 3 : 2, keys: before.notes.size < 2 ? 2 : 1, defi: 1, rhythm: total >= 30 ? 2 : 1, ear: total >= 40 ? 2 : 1, sight: total >= 30 ? 2 : 1 }
+  const caps: Record<string, number> = { reading: total >= 45 ? 3 : total >= 30 ? 2 : 1, keys: before.notes.size < 2 ? 2 : 1, defi: 1, rhythm: total >= 30 ? 2 : 1, ear: total >= 40 ? 2 : 1, sight: total >= 30 ? 2 : 1 }
   const counts: Record<string, number> = {}
+  for (const e of reviewedKinds) counts[exKey(e)] = (counts[exKey(e)] ?? 0) + 1
   for (const p of [...after, ...plan]) if (p.kind === 'exercise') counts[exKey(p.ex)] = (counts[exKey(p.ex)] ?? 0) + 1
   let lessonsAdded = 0
   let g = seed % gens.length
@@ -345,6 +352,11 @@ export function buildPlan(s: State, minutes: number, seed = s.sessions.length, a
     known.push(id)
     remaining -= m
     lessonsAdded++
+    // Les exercices de la leçon comptent dans la séance : pas d'« Oreille » juste après un exercice d'oreille.
+    const exs = review ? reviewExercises(l, s) : l.exercises
+    for (const e of exs) if (e.kind !== 'piece') counts[exKey(e)] = (counts[exKey(e)] ?? 0) + 1
+    const lastE = exs[exs.length - 1]
+    if (lastE) lastType = lastE.kind === 'piece' ? 'piece' : exKey(lastE)
     return true
   }
   // Morceaux déjà travaillés dans une leçon de cette séance : pas besoin de les rejouer juste après.

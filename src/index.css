@@ -900,3 +900,6 @@ body { padding-bottom: 56px; }
 .ear-ref small { font-weight: 500; font-size: 0.7rem; }
 .ear-q.on { border-color: var(--accent, #4f46e5); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, #4f46e5) 25%, transparent); }
 .ear-q.done { color: #2f9e62; }
+/* Lettre du clavier d'ordinateur sur chaque touche (sans piano MIDI) */
+.key .pc-key { position: absolute; left: 50%; transform: translateX(-50%); top: 6px; font: 700 0.62rem/1 ui-monospace, monospace; color: var(--muted); opacity: 0.8; pointer-events: none; }
+.key.black .pc-key { color: #d8d4e8; top: auto; bottom: 6px; }

@@ -10,6 +10,17 @@ import { AssistPiano, type KeyMark } from './Piano'
 import { StaffNote } from './StaffNote'
 
 const ANSWER_KEYS = [0, 2, 4, 5] // Do, Ré, Mi, Fa = réponses 1 à 4
+const NOTE_PC: Record<string, number> = { Do: 0, Ré: 2, Mi: 4, Fa: 5, Sol: 7, La: 9, Si: 11 }
+/** Si toutes les réponses sont des noms de notes (« Ré », « Fa♯ »…), on répond en jouant cette note-là
+ *  (sinon « joue Do pour la réponse 1 » prêterait à confusion). Renvoie la classe de hauteur de chaque réponse. */
+function noteOptions(options: string[]): number[] | null {
+  const pcs = options.map((o) => {
+    const m = o.trim().match(/^(Do|Ré|Mi|Fa|Sol|La|Si)\s*([♯#♭b]?)$/)
+    if (!m) return -1
+    return (NOTE_PC[m[1]] + (m[2] === '♯' || m[2] === '#' ? 1 : m[2] ? 11 : 0)) % 12
+  })
+  return pcs.every((p) => p >= 0) && new Set(pcs).size === pcs.length ? pcs : null
+}
 const PC_FR = ['Do', 'Do♯', 'Ré', 'Ré♯', 'Mi', 'Fa', 'Fa♯', 'Sol', 'Sol♯', 'La', 'La♯', 'Si']
 
 type Verdict = { ok: boolean; msg: string } | null
@@ -81,7 +92,8 @@ export function Quiz({ lessonIds, count = 6, onFinish }: { lessonIds: string[]; 
     if (verdict) return
     const pc = e.midi % 12
     if (q.kind === 'choice') {
-      const k = ANSWER_KEYS.indexOf(pc)
+      const np = noteOptions(q.options)
+      const k = np ? np.indexOf(pc) : ANSWER_KEYS.indexOf(pc)
       if (k >= 0 && k < q.options.length) answer(k === q.answer, k === q.answer ? 'Bravo !' : `Non. ${correctText(q)}`)
     } else if (q.kind === 'key') {
       answer(pc === q.pc, pc === q.pc ? `Oui, c’est un ${PC_FR[q.pc]} !` : `Non, tu as joué ${PC_FR[pc]}. ${correctText(q)}`)
@@ -166,13 +178,13 @@ export function Quiz({ lessonIds, count = 6, onFinish }: { lessonIds: string[]; 
                 onClick={() => answer(k === q.answer, k === q.answer ? 'Bravo !' : `Non. ${correctText(q)}`)}
                 disabled={!!verdict}
               >
-                <span className="quiz-key">{PC_FR[ANSWER_KEYS[k]]}</span>
+                {!noteOptions(q.options) && <span className="quiz-key">{PC_FR[ANSWER_KEYS[k]]}</span>}
                 {o}
               </button>
             ))}
           </div>
         )}
-        {q.kind === 'choice' && !verdict && <p className="small muted">Touche une réponse, ou joue la note indiquée à côté (n’importe quelle octave).</p>}
+        {q.kind === 'choice' && !verdict && <p className="small muted">{noteOptions(q.options) ? 'Joue la note de ta réponse (n’importe quelle octave).' : 'Joue la note indiquée à côté de ta réponse (n’importe quelle octave), ou touche-la.'}</p>}
         {q.kind === 'melody' && (
           <div className="quiz-melody">
             <span className="melody-dots">{q.midis.map((_, k) => <span key={k} className={k < progress ? 'on' : ''} />)}</span>

@@ -95,7 +95,7 @@ export function SessionPage() {
         <p>Tu as encore un peu d’énergie ?</p>
         <div className="chips">
           {[5, 10].map((m) => (
-            <button key={m} className="chip" onClick={() => extendWithPlan(m)}>+ {m} min</button>
+            <button key={m} className="chip" data-back={m === 10 ? '' : undefined} onClick={() => extendWithPlan(m)}>+ {m} min</button>
           ))}
         </div>
         <button data-pedal className="btn primary big" onClick={() => { endSession(); go('/') }}>Terminer la séance</button>

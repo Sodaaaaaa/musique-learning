@@ -123,7 +123,7 @@ export const CURRICULUM: Unit[] = [
           {
             title: 'Grave à gauche, aigu à droite',
             text: [
-              'Plus tu vas vers la **gauche**, plus le son est **grave**. Vers la **droite**, il devient **aigu**. Essaie en touchant les deux bouts du clavier.',
+              'Plus tu vas vers la **gauche**, plus le son est **grave**. Vers la **droite**, il devient **aigu**. Essaie en touchant une note à gauche, puis une à droite. (Les 4 toutes premières touches à gauche servent de télécommande à l’appli : Retour, Écouter, Suivant, Passer.)',
             ],
           },
           {

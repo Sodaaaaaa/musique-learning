@@ -3,11 +3,12 @@
 // Sur un petit écran, les touches gardent une largeur minimale jouable au doigt : le clavier
 // défile alors horizontalement (flèches ◀ ▶) et se recentre tout seul sur les touches à jouer.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { emitNote, useMidiStatus, usePressedNotes } from '../music/input'
+import { KEY_OFFSETS, emitNote, keyLetters, useKeyboardBase, useMidiStatus, usePressedNotes } from '../music/input'
 import { isBlackKey, midiLabel } from '../music/notes'
 import { useStore } from '../store'
 
 export type KeyMark = 'hint' | 'good' | 'bad'
+const finePointer = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: fine)').matches
 
 interface Props {
   from?: number
@@ -22,6 +23,11 @@ export function Piano({ from = 48, to = 84, marks = {}, labels, fingers = {} }: 
   const pressed = usePressedNotes()
   const { settings } = useStore()
   const showLabels = labels ?? settings.keyboardLabels
+  // Sans piano MIDI, sur ordinateur : la lettre du clavier d'ordinateur qui joue chaque touche.
+  const base = useKeyboardBase()
+  const midi = useMidiStatus()
+  const pcKeys: Record<number, string> = {}
+  if (!midi.devices.length && finePointer) for (const [code, off] of Object.entries(KEY_OFFSETS)) pcKeys[base + off] = keyLetters[code]
   const whites: number[] = []
   for (let m = from; m <= to; m++) if (!isBlackKey(m)) whites.push(m)
   const whiteW = 100 / whites.length
@@ -91,6 +97,7 @@ export function Piano({ from = 48, to = 84, marks = {}, labels, fingers = {} }: 
             <div key={m} className={cls(m)} style={{ left: `${i * whiteW}%`, width: `${whiteW}%` }} {...handlers(m)}>
               {fingers[m] && <span className="finger-badge" title={`Doigt ${fingers[m]}`}>{fingers[m]}</span>}
               {m === 60 && <span className="middle-c" title="Do central" />}
+              {pcKeys[m] && <span className="pc-key">{pcKeys[m]}</span>}
               {showLabels && <span className="key-label">{midiLabel(m, settings.notation)}</span>}
             </div>
           ))}
@@ -101,6 +108,7 @@ export function Piano({ from = 48, to = 84, marks = {}, labels, fingers = {} }: 
               return (
                 <div key={m} className={cls(m)} style={{ left: `${i * whiteW - whiteW * 0.3}%`, width: `${whiteW * 0.6}%` }} {...handlers(m)}>
                   {fingers[m] && <span className="finger-badge" title={`Doigt ${fingers[m]}`}>{fingers[m]}</span>}
+                  {pcKeys[m] && <span className="pc-key">{pcKeys[m]}</span>}
                 </div>
               )
             })}

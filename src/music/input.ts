@@ -192,11 +192,38 @@ export async function initMidi() {
 
 // ---------- Clavier d'ordinateur ----------
 // Codes physiques (indépendants AZERTY/QWERTY). Rangée du milieu = touches blanches.
-const KEY_OFFSETS: Record<string, number> = {
+export const KEY_OFFSETS: Record<string, number> = {
   KeyA: 0, KeyW: 1, KeyS: 2, KeyE: 3, KeyD: 4, KeyF: 5, KeyT: 6, KeyG: 7, KeyY: 8,
   KeyH: 9, KeyU: 10, KeyJ: 11, KeyK: 12, KeyO: 13, KeyL: 14, KeyP: 15, Semicolon: 16,
 }
 let keyboardOctaveBase = 60
+const baseListeners = new Set<() => void>()
+const setKeyboardBase = (b: number) => {
+  keyboardOctaveBase = b
+  baseListeners.forEach((l) => l())
+}
+/** Note (midi) du Do joué par la touche « Q » (AZERTY) du clavier d'ordinateur ; change avec ← →. */
+export function useKeyboardBase(): number {
+  return useSyncExternalStore(
+    (l) => {
+      baseListeners.add(l)
+      return () => baseListeners.delete(l)
+    },
+    () => keyboardOctaveBase,
+  )
+}
+// Lettres réellement imprimées sur le clavier de l'élève (AZERTY par défaut, sinon celles du système).
+const AZERTY: Record<string, string> = { KeyA: 'Q', KeyW: 'Z', KeyS: 'S', KeyE: 'E', KeyD: 'D', KeyF: 'F', KeyT: 'T', KeyG: 'G', KeyY: 'Y', KeyH: 'H', KeyU: 'U', KeyJ: 'J', KeyK: 'K', KeyO: 'O', KeyL: 'L', KeyP: 'P', Semicolon: 'M' }
+export let keyLetters: Record<string, string> = { ...AZERTY }
+type KbNav = { keyboard?: { getLayoutMap?: () => Promise<Map<string, string>> } }
+if (typeof navigator !== 'undefined') {
+  void (navigator as unknown as KbNav).keyboard?.getLayoutMap?.().then((m) => {
+    const out: Record<string, string> = {}
+    for (const code of Object.keys(AZERTY)) out[code] = (m.get(code) ?? AZERTY[code]).toUpperCase()
+    keyLetters = out
+    baseListeners.forEach((l) => l())
+  }).catch(() => {})
+}
 let keyboardStarted = false
 export function initComputerKeyboard() {
   if (keyboardStarted) return
@@ -210,8 +237,8 @@ export function initComputerKeyboard() {
     if (e.repeat || isTyping(e) || e.ctrlKey || e.metaKey || e.altKey) return
     // Sans piano : la touche Maj fait office de pédale.
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') return emitPedal(true, 'keyboard')
-    if (e.code === 'ArrowLeft') keyboardOctaveBase = Math.max(36, keyboardOctaveBase - 12)
-    if (e.code === 'ArrowRight') keyboardOctaveBase = Math.min(84, keyboardOctaveBase + 12)
+    if (e.code === 'ArrowLeft') setKeyboardBase(Math.max(36, keyboardOctaveBase - 12))
+    if (e.code === 'ArrowRight') setKeyboardBase(Math.min(84, keyboardOctaveBase + 12))
     const off = KEY_OFFSETS[e.code]
     if (off === undefined || active.has(e.code)) return
     const midi = keyboardOctaveBase + off

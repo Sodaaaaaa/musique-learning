@@ -75,11 +75,12 @@ export function EarTraining({ pool, length, rounds, onFinish }: Props) {
     if (e.type !== 'on' || lock.current || finished.current) return
     const target = seq[pos]
     // Le Do n'est que le repère : on ne le compte pas comme une erreur, on le rappelle.
-    if (e.midi === REF && target !== REF) {
+    if (e.midi % 12 === REF % 12 && target % 12 !== REF % 12) {
       setRefMsg(true)
       return
     }
-    if (e.midi === target) {
+    // On travaille l'oreille relative : la bonne note dans n'importe quelle octave compte.
+    if (e.midi % 12 === target % 12) {
       setRefMsg(false)
       setMarks((m) => ({ ...m, [target]: 'good' }))
       if (pos + 1 < seq.length) {
