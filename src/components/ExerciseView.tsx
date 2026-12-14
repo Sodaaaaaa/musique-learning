@@ -11,6 +11,7 @@ import { KeyFinder } from './KeyFinder'
 import { NoteReading } from './NoteReading'
 import { ScorePlayer } from './ScorePlayer'
 import { Quiz } from './Quiz'
+import type { ExerciseDetails } from '../music/speed'
 
 /** Construit une partition de rythme : mesures tirées au hasard, toutes sur la même note (Si, ligne du milieu). */
 export function rhythmPiece(patterns: string[], bars: number, tempo = 70, beats = 4, beatType = 4): PieceDef {
@@ -24,11 +25,11 @@ export function rhythmPiece(patterns: string[], bars: number, tempo = 70, beats 
   return { id: 'rythme', title: 'Rythme', composer: 'Tape sur n’importe quelle touche', level: 1, tempo, beats, beatType, rh }
 }
 
-export function ExerciseView({ ex, onFinish, scored }: { ex: Exercise; scored?: boolean; onFinish: (acc: number, details?: { correct: number; total: number }) => void }) {
+export function ExerciseView({ ex, onFinish, scored }: { ex: Exercise; scored?: boolean; onFinish: (acc: number, details?: ExerciseDetails) => void }) {
   // Pour le rythme : une nouvelle suite à chaque essai (le composant parent change de clé).
   const sightPiece = useMemo(() => (ex.kind === 'sight' ? genSight(ex.level) : null), [ex])
   const rhythmXml = useMemo(() => (ex.kind === 'rhythm' ? pieceToMusicXml(rhythmPiece(ex.patterns, ex.bars, ex.tempo, ex.beats, ex.beatType)) : ''), [ex])
-  if (ex.kind === 'keys') return <KeyFinder targets={ex.targets} rounds={ex.rounds} onFinish={(a) => onFinish(a)} />
+  if (ex.kind === 'keys') return <KeyFinder targets={ex.targets} rounds={ex.rounds} onFinish={onFinish} />
   if (ex.kind === 'reading') return <NoteReading pool={ex.pool} rounds={ex.durationSec ? undefined : (ex.rounds ?? 12)} durationSec={ex.durationSec} onFinish={onFinish} />
   if (ex.kind === 'ear') return <EarTraining pool={ex.pool} length={ex.length} rounds={ex.rounds} onFinish={(a) => onFinish(a)} />
   if (ex.kind === 'quiz') return <Quiz lessonIds={ex.lessonIds} count={ex.count} onFinish={(a) => onFinish(a)} />

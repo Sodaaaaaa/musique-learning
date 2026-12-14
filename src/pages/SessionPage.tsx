@@ -1,4 +1,5 @@
 // Déroulé d'une séance : le programme généré selon la durée, étape par étape.
+import type { ExerciseDetails } from '../music/speed'
 import { useState } from 'react'
 import { lessonById } from '../data/curriculum'
 import { tipById } from '../data/tips'
@@ -14,10 +15,10 @@ import { TipCard } from '../components/TipCard'
 
 function PlanExercise({ item, onDone }: { item: Extract<PlanItem, { kind: 'exercise' }>; onDone: (acc: number) => void }) {
   const [acc, setAcc] = useState<number | null>(null)
-  const [details, setDetails] = useState<{ correct: number; total: number } | null>(null)
+  const [details, setDetails] = useState<ExerciseDetails | null>(null)
   const [attempt, setAttempt] = useState(0)
   const ex = item.ex
-  const finish = (a: number, d?: { correct: number; total: number }) => {
+  const finish = (a: number, d?: ExerciseDetails) => {
     recordExercise({ pieceId: ex.kind === 'piece' ? ex.pieceId : undefined, accuracy: a, kind: ex.kind, challengeScore: ex.kind === 'reading' && ex.durationSec ? d?.correct : undefined })
     setAcc((prev) => Math.max(prev ?? 0, a))
     setDetails(d ?? null)
@@ -31,9 +32,10 @@ function PlanExercise({ item, onDone }: { item: Extract<PlanItem, { kind: 'exerc
         <div className="card result-card">
           <Stars n={starsFor(acc)} />
           <p>
-            <strong>{Math.round(acc * 100)} %</strong> du premier coup
+            <strong>{Math.round(acc * 100)} %</strong>{details?.note ? ` · ${details.correct}/${details.total} justes du premier coup` : ' du premier coup'}
             {ex.kind === 'reading' && ex.durationSec && details && <> · <strong>{details.correct}</strong> notes en {ex.durationSec} s</>}
           </p>
+          {details?.note && <p className="small speed-note">{details.note}</p>}
           <div className="actions">
             <button data-back className="btn" onClick={() => { setAcc(null); setAttempt((n) => n + 1) }}>Recommencer</button>
             <button data-pedal className="btn primary big" onClick={() => onDone(acc)}>Étape suivante →</button>

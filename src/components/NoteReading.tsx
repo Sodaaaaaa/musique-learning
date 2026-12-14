@@ -7,12 +7,13 @@ import { noteLabel, noteToMidi } from '../music/notes'
 import { getState, recordNote, useStore } from '../store'
 import { AssistPiano, type KeyMark } from './Piano'
 import { StaffNote } from './StaffNote'
+import { READING_SPEED, roundCredit, speedNote, type ExerciseDetails } from '../music/speed'
 
 interface Props {
   pool: string[]
   rounds?: number
   durationSec?: number
-  onFinish: (accuracy: number, details: { correct: number; total: number }) => void
+  onFinish: (accuracy: number, details: ExerciseDetails) => void
 }
 
 function pickNote(pool: string[], previous: string | null): string {
@@ -45,11 +46,16 @@ export function NoteReading({ pool, rounds = 12, durationSec, onFinish }: Props)
   const shownAt = useRef(performance.now())
   const finished = useRef(false)
   const lock = useRef(false)
+  const credits = useRef<number[]>([])
+  const secs = useRef<number[]>([])
 
   const finish = (correct: number, total: number) => {
     if (finished.current) return
     finished.current = true
-    onFinish(total ? correct / total : 0, { correct, total })
+    // Défi chronométré : seul le nombre de notes compte. Sinon : justesse et rapidité.
+    if (durationSec || !credits.current.length) return onFinish(total ? correct / total : 0, { correct, total })
+    const score = credits.current.reduce((a, b) => a + b, 0) / credits.current.length
+    onFinish(score, { correct, total, note: speedNote(secs.current, READING_SPEED) })
   }
 
   useEffect(() => {
@@ -76,6 +82,8 @@ export function NoteReading({ pool, rounds = 12, durationSec, onFinish }: Props)
     if (e.midi === target) {
       const ms = performance.now() - shownAt.current
       recordNote(note, errors === 0, ms)
+      credits.current.push(roundCredit(errors === 0, ms / 1000, READING_SPEED))
+      secs.current.push(ms / 1000)
       const newFirst = firstTry + (errors === 0 ? 1 : 0)
       const newDone = done + 1
       setFirstTry(newFirst)
@@ -89,7 +97,7 @@ export function NoteReading({ pool, rounds = 12, durationSec, onFinish }: Props)
         setMarks({})
         setErrors(0)
         if (!durationSec && newDone >= rounds) {
-          if (newFirst / newDone >= 0.8) successSound()
+          if (newFirst / newDone >= 0.8 && credits.current.reduce((a, b) => a + b, 0) / credits.current.length >= 0.8) successSound()
           finish(newFirst, newDone)
           return
         }

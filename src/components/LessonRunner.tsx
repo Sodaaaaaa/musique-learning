@@ -6,6 +6,7 @@ import { tipById } from '../data/tips'
 import { noteLabel, noteToMidi } from '../music/notes'
 import { getState, recordExercise, recordLesson, recordLessonReview, starsFor, useStore } from '../store'
 import { needsFullLesson, reviewExercises } from '../session/review'
+import type { ExerciseDetails } from '../music/speed'
 import { ExerciseView } from './ExerciseView'
 import { Piano, type KeyMark } from './Piano'
 import { Rich } from './Rich'
@@ -58,6 +59,7 @@ export function LessonRunner({ lesson, onDone, doneLabel, review }: { lesson: Le
   // Premier essai de chaque exercice (c'est lui qui dit si la leçon est retenue).
   const [firstTries, setFirstTries] = useState<number[]>([])
   const [attempt, setAttempt] = useState(0)
+  const [notes, setNotes] = useState<(string | undefined)[]>([])
   // Exercice raté en révision : on relit l'explication puis on revient à cet exercice.
   const [reteach, setReteach] = useState<number | null>(null)
   const [retaught, setRetaught] = useState<Set<number>>(new Set())
@@ -67,7 +69,8 @@ export function LessonRunner({ lesson, onDone, doneLabel, review }: { lesson: Le
   const done = results.filter((x): x is number => x !== undefined)
   const lessonAcc = done.length ? Math.min(...done) : 0
 
-  const finishEx = (i: number) => (acc: number) => {
+  const finishEx = (i: number) => (acc: number, d?: ExerciseDetails) => {
+    setNotes((n) => Object.assign([...n], { [i]: d?.note }))
     const e = exercises[i]
     recordExercise({ pieceId: e.kind === 'piece' ? e.pieceId : undefined, accuracy: acc, kind: e.kind })
     setFirstTries((f) => (f[i] === undefined ? Object.assign([...f], { [i]: acc }) : f))
@@ -176,7 +179,8 @@ export function LessonRunner({ lesson, onDone, doneLabel, review }: { lesson: Le
             {ex.kind !== 'piece' && current !== undefined ? (
               <div className="card result-card">
                 <Stars n={starsFor(current)} />
-                <p><strong>{Math.round(current * 100)} %</strong> de réussite du premier coup</p>
+                <p><strong>{Math.round(current * 100)} %</strong>{notes[i] ? ' (justesse et rapidité)' : ' de réussite du premier coup'}</p>
+                {notes[i] && <p className="small speed-note">{notes[i]}</p>}
                 {reteachBox || (
                   <>
                     <div className="actions">

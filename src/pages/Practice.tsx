@@ -4,6 +4,7 @@ import { quizLessonsFor, recordExercise, starsFor, unlockedReadingPool, useStore
 import { Quiz } from '../components/Quiz'
 import { NoteReading } from '../components/NoteReading'
 import { KeyFinder } from '../components/KeyFinder'
+import type { ExerciseDetails } from '../music/speed'
 import { Stars } from '../components/Stars'
 import { noteLabel, type Letter } from '../music/notes'
 import { ExerciseView } from '../components/ExerciseView'
@@ -29,14 +30,14 @@ export function PracticePage({ sub }: { sub?: string }) {
   const s = useStore()
   const sightMax = Math.max(1, sightLevelFor((id) => (s.lessons[id]?.stars ?? 0) >= 1))
   const sightLevel = sub?.startsWith('dechiffrage-') ? Number(sub.slice(12)) : 0
-  const [result, setResult] = useState<{ acc: number; correct: number; total: number } | null>(null)
+  const [result, setResult] = useState<{ acc: number; correct: number; total: number; note?: string } | null>(null)
   const [run, setRun] = useState(0)
   // Leçons du quiz : tirées une fois par essai (sinon le quiz changerait à chaque mise à jour).
   const quizIds = useMemo(() => (sub === 'quiz' ? quizLessonsFor(s) : []), [run, sub]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const finish = (acc: number, d?: { correct: number; total: number }) => {
+  const finish = (acc: number, d?: ExerciseDetails) => {
     recordExercise({ accuracy: acc, kind: sightLevel ? 'sight' : sub && EXTRA[sub] ? EXTRA[sub].ex.kind : sub === 'touches' ? 'keys' : 'reading', challengeScore: sub === 'defi' ? d?.correct : undefined })
-    setResult({ acc, correct: d?.correct ?? 0, total: d?.total ?? 0 })
+    setResult({ acc, correct: d?.correct ?? 0, total: d?.total ?? 0, note: d?.note })
   }
   const again = () => {
     setResult(null)
@@ -58,9 +59,10 @@ export function PracticePage({ sub }: { sub?: string }) {
         <div className="card result-card">
           <Stars n={starsFor(result.acc)} />
           <p>
-            <strong>{Math.round(result.acc * 100)} %</strong> du premier coup
+            <strong>{Math.round(result.acc * 100)} %</strong>{result.note ? ` · ${result.correct}/${result.total} justes du premier coup` : ' du premier coup'}
             {sub === 'defi' && <> · <strong>{result.correct}</strong> notes en 60 secondes</>}
           </p>
+          {result.note && <p className="small speed-note">{result.note}</p>}
           <div className="actions">
             <button data-pedal className="btn primary" onClick={again}>Encore !</button>
             <button className="btn" onClick={() => go('/entrainement')}>Autre exercice</button>
@@ -70,7 +72,7 @@ export function PracticePage({ sub }: { sub?: string }) {
     const pool = unlockedReadingPool(s)
     if (sub === 'adaptatif') return <NoteReading key={run} pool={pool} rounds={20} onFinish={finish} />
     if (sub === 'defi') return <NoteReading key={run} pool={pool} durationSec={60} onFinish={finish} />
-    if (sub === 'touches') return <KeyFinder key={run} targets={['C', 'D', 'E', 'F', 'G', 'A', 'B'] as Letter[]} rounds={20} onFinish={(a) => finish(a)} />
+    if (sub === 'touches') return <KeyFinder key={run} targets={['C', 'D', 'E', 'F', 'G', 'A', 'B'] as Letter[]} rounds={20} onFinish={finish} />
     if (sightLevel) return <ExerciseView key={run} ex={{ kind: 'sight', title: 'Déchiffrage', level: sightLevel }} onFinish={finish} />
     if (sub === 'dechiffrage')
       return (

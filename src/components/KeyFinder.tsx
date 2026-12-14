@@ -5,11 +5,12 @@ import { useNoteInput } from '../music/input'
 import { midiLetter, noteLabel, noteToMidi, type Letter } from '../music/notes'
 import { recordNote, useStore } from '../store'
 import { AssistPiano, type KeyMark } from './Piano'
+import { KEYS_SPEED, roundCredit, speedNote, type ExerciseDetails } from '../music/speed'
 
 interface Props {
   targets: Letter[]
   rounds: number
-  onFinish: (accuracy: number) => void
+  onFinish: (accuracy: number, details?: ExerciseDetails) => void
 }
 
 const pick = (targets: Letter[], prev: Letter | null) => {
@@ -28,6 +29,10 @@ export function KeyFinder({ targets, rounds, onFinish }: Props) {
   // La touche trouvée à la manche précédente : on en demande une autre (sinon on rejoue la même sans chercher).
   const [prevKey, setPrevKey] = useState<number | null>(null)
   const [sameMsg, setSameMsg] = useState(false)
+  // Chrono de chaque manche (depuis l'affichage de la consigne jusqu'à la bonne touche).
+  const shownAt = useRef(performance.now())
+  const credits = useRef<number[]>([])
+  const secs = useRef<number[]>([])
 
   const allOf = (letter: Letter, mark: KeyMark) => {
     const m: Record<number, KeyMark> = {}
@@ -43,7 +48,9 @@ export function KeyFinder({ targets, rounds, onFinish }: Props) {
     }
     if (midiLetter(e.midi) === target) {
       setSameMsg(false)
-      setPrevKey(e.midi)
+      const sec = (performance.now() - shownAt.current) / 1000
+      credits.current.push(roundCredit(errors === 0, sec, KEYS_SPEED))
+      secs.current.push(sec)
       recordNote(null, errors === 0)
       const nf = firstTry + (errors === 0 ? 1 : 0)
       const nd = done + 1
@@ -55,10 +62,17 @@ export function KeyFinder({ targets, rounds, onFinish }: Props) {
         lock.current = false
         setMarks({})
         setErrors(0)
+        // La touche trouvée ne devient « la précédente » qu'au changement de consigne
+        // (sinon le message « un autre que le dernier » clignotait pendant la transition).
+        setPrevKey(e.midi)
         if (nd >= rounds) {
-          if (nf / nd >= 0.8) successSound()
-          onFinish(nf / nd)
-        } else setTarget((p) => pick(targets, p))
+          const score = credits.current.reduce((a, b) => a + b, 0) / credits.current.length
+          if (score >= 0.8) successSound()
+          onFinish(score, { correct: nf, total: nd, note: speedNote(secs.current, KEYS_SPEED) })
+        } else {
+          setTarget((p) => pick(targets, p))
+          shownAt.current = performance.now()
+        }
       }, 450)
     } else {
       if (errors === 0) recordNote(null, false)
@@ -72,9 +86,9 @@ export function KeyFinder({ targets, rounds, onFinish }: Props) {
       <span className="pill">{done} / {rounds}</span>
       <p className="ask">
         Joue un <strong>{noteLabel(target, settings.notation)}</strong>
-        {prevKey !== null && midiLetter(prevKey) === target && <> … <strong>un autre</strong> que le dernier</>}
+        {!lock.current && prevKey !== null && midiLetter(prevKey) === target && <> … <strong>un autre</strong> que le dernier</>}
       </p>
-      <p className="muted">{errors > 0 ? 'Les bonnes touches sont en jaune.' : prevKey !== null && midiLetter(prevKey) === target ? 'Pas la même touche que tout à l’heure : cherche plus haut ou plus bas.' : 'N’importe lequel sur le clavier.'}</p>
+      <p className="muted">{errors > 0 ? 'Les bonnes touches sont en jaune.' : !lock.current && prevKey !== null && midiLetter(prevKey) === target ? 'Pas la même touche que tout à l’heure : cherche plus haut ou plus bas.' : 'N’importe lequel sur le clavier.'}</p>
       {sameMsg && <p className="small warn-text">C’est le même {noteLabel(target, settings.notation)} que la dernière fois : trouve-en un autre !</p>}
       <AssistPiano from={48} to={83} marks={marks} labels={errors > 0} help={errors > 0} />
     </div>

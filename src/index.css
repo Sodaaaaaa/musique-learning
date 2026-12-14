@@ -918,3 +918,4 @@ body { padding-bottom: 56px; }
 .plan-summary { display: block; margin: 10px 0 12px; color: var(--muted); font-size: 0.9rem; text-align: left; }
 .grid.home-side { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (max-width: 700px) { .grid.home-side { grid-template-columns: 1fr; } }
+.speed-note { color: var(--muted); margin-top: -4px; }
