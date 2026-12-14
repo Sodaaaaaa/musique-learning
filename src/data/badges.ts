@@ -20,7 +20,7 @@ export const todayKey = () => dayKey(Date.now())
 
 /** Jours consécutifs de pratique (aujourd'hui compris s'il est fait, sinon jusqu'à hier). */
 export function dayStreak(s: State, now = Date.now()): number {
-  const days = new Set(s.practiceDays ?? [])
+  const days = new Set([...(s.practiceDays ?? []), ...(s.frozenDays ?? [])])
   let t = now
   if (!days.has(dayKey(t))) t -= 86_400_000
   let n = 0

@@ -13,8 +13,10 @@ import { LibraryPage, PiecePage } from './pages/Library'
 import { ProgressPage } from './pages/Progress'
 import { SettingsPage } from './pages/Settings'
 import { SessionPage } from './pages/SessionPage'
+import { FreePlayPage } from './pages/FreePlay'
 import { BadgeToast } from './components/BadgeToast'
 import { Icon, Logo } from './components/Icon'
+import { Celebration } from './components/Celebration'
 
 // [chemin, icône, libellé, libellé court (barre du bas sur téléphone)]
 const NAV = [
@@ -59,7 +61,7 @@ export default function App() {
   }, [])
 
   const [page, arg] = route
-  const active = page === 'lecon' || page === 'test' ? 'parcours' : page === 'morceau' ? 'bibliotheque' : page === 'seance' ? '' : (page ?? '')
+  const active = page === 'libre' ? 'entrainement' : page === 'lecon' || page === 'test' ? 'parcours' : page === 'morceau' ? 'bibliotheque' : page === 'seance' ? '' : (page ?? '')
 
   let content
   switch (page) {
@@ -72,6 +74,7 @@ export default function App() {
     case 'progres': content = <ProgressPage />; break
     case 'reglages': content = <SettingsPage />; break
     case 'seance': content = <SessionPage />; break
+    case 'libre': content = <FreePlayPage />; break
     default: content = <Dashboard />
   }
 
@@ -98,6 +101,7 @@ export default function App() {
       <main>{content}</main>
       <SessionEndModal />
       <BadgeToast />
+      <Celebration />
     </>
   )
 }

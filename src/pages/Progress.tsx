@@ -3,6 +3,7 @@ import { noteLabel, noteToMidi } from '../music/notes'
 import { level, sessionsInWeek, useStore, weekStart } from '../store'
 import { BADGES, dayStreak } from '../data/badges'
 import { Repertoire } from '../components/Repertoire'
+import { PracticeCalendar, SkillRadar } from '../components/ProgressViz'
 
 const WEEK = 7 * 24 * 3600_000
 
@@ -30,6 +31,17 @@ export function ProgressPage() {
         <div className="card stat"><span className="num">{level(s.xp).lvl}</span>niveau ({s.xp} XP)</div>
         <div className="card stat"><span className="num">🔥 {dayStreak(s)}</span>jour{dayStreak(s) > 1 ? 's' : ''} d’affilée</div>
       </div>
+
+      <section className="card">
+        <h2>Mon calendrier de piano</h2>
+        <PracticeCalendar s={s} />
+      </section>
+
+      <section className="card">
+        <h2>Mon profil de musicien</h2>
+        <p className="small muted">Ce qui progresse et ce qui demande un peu plus d’attention. Tout grandit avec les leçons, les exercices et tes morceaux.</p>
+        <SkillRadar s={s} />
+      </section>
 
       <Repertoire />
 

@@ -246,3 +246,94 @@ export function successSound() {
   const t = audioNow()
   ;[72, 76, 79, 84].forEach((m, i) => playNote(m, 0.25, t + i * 0.09, 0.4))
 }
+
+// ---------- Batterie (accompagnement rythmique) ----------
+// Sons synthétisés : grosse caisse (sinus qui descend), caisse claire (bruit + corps), charleston (bruit aigu).
+let noise: AudioBuffer | null = null
+function noiseBuffer(ac: AudioContext) {
+  if (!noise) {
+    noise = ac.createBuffer(1, ac.sampleRate * 0.5, ac.sampleRate)
+    const d = noise.getChannelData(0)
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
+  }
+  return noise
+}
+export type Drum = 'kick' | 'snare' | 'hat' | 'rim'
+export function drum(kind: Drum, when = 0, level = 1) {
+  const ac = audio()
+  const t = Math.max(when, ac.currentTime)
+  const g = ac.createGain()
+  g.connect(out())
+  if (kind === 'kick') {
+    const osc = ac.createOscillator()
+    osc.frequency.setValueAtTime(140, t)
+    osc.frequency.exponentialRampToValueAtTime(42, t + 0.18)
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(0.55 * level, t + 0.004)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.32)
+    osc.connect(g)
+    osc.start(t)
+    osc.stop(t + 0.35)
+    return
+  }
+  const src = ac.createBufferSource()
+  src.buffer = noiseBuffer(ac)
+  const filter = ac.createBiquadFilter()
+  if (kind === 'hat') {
+    filter.type = 'highpass'
+    filter.frequency.value = 7000
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(0.12 * level, t + 0.002)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05)
+  } else if (kind === 'rim') {
+    filter.type = 'bandpass'
+    filter.frequency.value = 2500
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(0.18 * level, t + 0.002)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.04)
+  } else {
+    filter.type = 'bandpass'
+    filter.frequency.value = 1800
+    filter.Q.value = 0.7
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(0.32 * level, t + 0.003)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16)
+    const body = ac.createOscillator()
+    const bg = ac.createGain()
+    body.frequency.setValueAtTime(220, t)
+    body.frequency.exponentialRampToValueAtTime(160, t + 0.08)
+    bg.gain.setValueAtTime(0.15 * level, t)
+    bg.gain.exponentialRampToValueAtTime(0.0001, t + 0.1)
+    body.connect(bg).connect(out())
+    body.start(t)
+    body.stop(t + 0.12)
+  }
+  src.connect(filter).connect(g)
+  src.start(t, Math.random() * 0.3)
+  src.stop(t + 0.2)
+}
+
+/**
+ * Un temps de batterie selon la mesure : pop en 4/4 et 2/4, valse en 3/4 (boum-tchak-tchak),
+ * balancé en 6/8 et 9/8 / 12/8 (beats comptés en croches).
+ */
+export function drumBeat(beatInBar: number, beats: number, beatType: number, when: number, beatSec: number) {
+  if (beatType === 8 && beats % 3 === 0) {
+    drum('hat', when, beatInBar % 3 === 0 ? 1 : 0.6)
+    if (beatInBar === 0) drum('kick', when)
+    else if (beatInBar === beats / 2 || (beats === 9 && beatInBar === 6)) drum('snare', when, 0.8)
+    else if (beatInBar % 3 === 0) drum('kick', when, 0.6)
+    return
+  }
+  if (beats === 3) {
+    if (beatInBar === 0) drum('kick', when)
+    else drum('rim', when, 0.9)
+    drum('hat', when, 0.7)
+    return
+  }
+  // Binaire : grosse caisse sur 1 et 3, caisse claire sur 2 et 4, charleston en croches.
+  drum('hat', when, 1)
+  drum('hat', when + beatSec / 2, 0.55)
+  if (beatInBar % 2 === 0) drum('kick', when, beatInBar === 0 ? 1 : 0.8)
+  else drum('snare', when)
+}

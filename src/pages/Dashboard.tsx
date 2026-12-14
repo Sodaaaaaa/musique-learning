@@ -9,6 +9,7 @@ import { tipOfTheDay } from '../data/tips'
 import { planItemTitle } from '../session/plan'
 import { dayStreak, practicedToday } from '../data/badges'
 import { CurrentPieceCard } from '../components/Repertoire'
+import { QuestsCard } from '../components/Quests'
 
 const DAYS = ['L', 'M', 'M', 'J', 'V', 'S', 'D']
 
@@ -112,6 +113,8 @@ export function Dashboard() {
             </div>
           </div>
         </section>
+
+        <QuestsCard />
 
         <section className="card">
           <h2>Niveau {lvl.lvl}</h2>

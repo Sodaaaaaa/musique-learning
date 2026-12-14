@@ -7,7 +7,9 @@ import { ALL_LESSONS } from './data/curriculum'
 import type { Notation } from './music/notes'
 import type { PlanItem } from './session/plan'
 import { BADGES, todayKey } from './data/badges'
-import { applyRun, type Hands, type PieceMastery, type PieceRun } from './data/mastery'
+import { LEVELS, applyRun, masteryLevel, type Hands, type PieceMastery, type PieceRun } from './data/mastery'
+import { celebrate } from './ui/celebrate'
+import { MAX_JOKERS, emptyDaily, questById, questsFor, type Daily, type DailyMetric } from './data/quests'
 
 export interface SessionRecord {
   start: number
@@ -52,6 +54,8 @@ export interface State {
     appSound: boolean
     /** Apparence : suit le téléphone / l'ordinateur, ou forcée en clair / sombre. */
     theme?: 'auto' | 'light' | 'dark'
+    /** Batterie d'accompagnement en mode tempo. */
+    drums?: boolean
   }
   xp: number
   sessions: SessionRecord[]
@@ -73,6 +77,11 @@ export interface State {
   mastery?: Record<string, PieceMastery>
   /** « Morceaux du moment » : ceux que l'élève travaille en ce moment (épinglés). */
   currentPieces?: string[]
+  /** Compteurs du jour et quêtes du jour. */
+  daily?: Daily
+  /** Jokers de série (gagnés avec les quêtes) et jours sauvés par un joker. */
+  jokers?: number
+  frozenDays?: string[]
 }
 
 const KEY = 'musique-learning:v1'
@@ -121,6 +130,7 @@ function commit(next: State) {
 export function mutate(fn: (draft: State) => void) {
   const draft = structuredClone(state)
   fn(draft)
+  checkQuests(draft)
   checkBadges(draft)
   draft.updatedAt = Date.now()
   commit(draft)
@@ -156,7 +166,62 @@ export function dismissBadge(id: string) {
 }
 const markPracticeDay = (s: State) => {
   const k = todayKey()
-  if (!(s.practiceDays ?? []).includes(k)) s.practiceDays = [...(s.practiceDays ?? []), k].slice(-400)
+  if ((s.practiceDays ?? []).includes(k)) return
+  // Joker : des jours manqués juste avant aujourd'hui sont « sauvés » s'il reste assez de jokers.
+  const known = [...(s.practiceDays ?? []), ...(s.frozenDays ?? [])].sort()
+  const last = known[known.length - 1]
+  if (last && (s.jokers ?? 0) > 0) {
+    const missing: string[] = []
+    const d = new Date()
+    d.setHours(12, 0, 0, 0)
+    for (let i = 1; i <= MAX_JOKERS + 1; i++) {
+      d.setDate(d.getDate() - 1)
+      const key = dayKeyOf(d.getTime())
+      if (key <= last) break
+      missing.push(key)
+    }
+    if (missing.length && missing.length <= (s.jokers ?? 0) && dayKeyOf(Date.now() - (missing.length + 1) * 86_400_000) === last) {
+      s.frozenDays = [...(s.frozenDays ?? []), ...missing].slice(-60)
+      s.jokers = (s.jokers ?? 0) - missing.length
+      celebrate('small', `Joker utilisé : ta série est sauvée !`, '🧊')
+    }
+  }
+  s.practiceDays = [...(s.practiceDays ?? []), k].slice(-400)
+}
+const dayKeyOf = (t: number) => {
+  const d = new Date(t)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+// ---------- Quêtes du jour ----------
+/** Compteurs du jour (remis à zéro chaque jour, avec 3 nouvelles quêtes). */
+export function dailyOf(s: State): Daily {
+  const k = todayKey()
+  if (s.daily?.day !== k) s.daily = emptyDaily(k, questsFor(s, k).map((q) => q.id))
+  return s.daily
+}
+/** Version en lecture seule, pour l'affichage. */
+export function todayDaily(s: State): Daily {
+  return s.daily?.day === todayKey() ? s.daily : emptyDaily(todayKey(), questsFor(s, todayKey()).map((q) => q.id))
+}
+const bump = (s: State, metric: DailyMetric, n = 1) => {
+  dailyOf(s)[metric] += n
+}
+function checkQuests(s: State) {
+  const d = s.daily
+  if (!d || d.day !== todayKey()) return
+  for (const id of d.quests) {
+    const q = questById(id)
+    if (!q || d.done.includes(id) || d[q.metric] < q.target) continue
+    d.done = [...d.done, id]
+    s.xp += 20
+    if (d.done.length < d.quests.length) celebrate('small', `Quête accomplie : ${q.label.toLowerCase()} (+20 XP)`, q.emoji)
+    else {
+      const before = s.jokers ?? 0
+      s.jokers = Math.min(MAX_JOKERS, before + 1)
+      celebrate('big', s.jokers > before ? 'Toutes les quêtes du jour ! +1 joker 🧊' : 'Toutes les quêtes du jour réussies !', '🏅')
+    }
+  }
 }
 const statsOf = (s: State) => (s.stats ??= { notesCorrect: 0, bestChallenge: 0, exercisesByKind: {} })
 /** Remplace l'état sans le signaler comme modification locale (utilisé par la synchro). */
@@ -221,6 +286,7 @@ export function endSession() {
   mutate((s) => {
     const a = s.activeSession
     if (!a) return
+    if (a.exercises > 0) bump(s, 'sessions')
     s.sessions.push({
       start: a.start,
       end: Date.now(),
@@ -240,6 +306,7 @@ export function recordNote(note: string | null, correct: boolean, ms?: number) {
     if (correct) {
       s.xp += 1
       statsOf(s).notesCorrect++
+      bump(s, 'notes')
     }
     if (s.activeSession) {
       if (correct) s.activeSession.notesCorrect++
@@ -265,6 +332,7 @@ export function recordExercise(opts: { pieceId?: string; accuracy: number; kind?
     markPracticeDay(s)
     if (s.activeSession) s.activeSession.exercises++
     const st = statsOf(s)
+    if (opts.kind && opts.accuracy >= 0.5 && (opts.kind === 'sight' || opts.kind === 'rhythm' || opts.kind === 'ear')) bump(s, opts.kind)
     if (opts.kind && opts.accuracy >= 0.5) st.exercisesByKind = { ...st.exercisesByKind, [opts.kind]: (st.exercisesByKind[opts.kind] ?? 0) + 1 }
     if (opts.challengeScore !== undefined) st.bestChallenge = Math.max(st.bestChallenge, opts.challengeScore)
     if (opts.pieceId) {
@@ -278,9 +346,14 @@ export function recordExercise(opts: { pieceId?: string; accuracy: number; kind?
 
 /** Un passage sur la partition d'un morceau (appelé par le lecteur de partition). */
 export function recordPieceRun(pieceId: string, run: PieceRun, errByMeasure: Record<number, number>, target: Hands, measures: number) {
+  const before = masteryLevel(state.mastery?.[pieceId])
   mutate((s) => {
     s.mastery = { ...s.mastery, [pieceId]: applyRun(s.mastery?.[pieceId], run, errByMeasure, target, measures) }
+    bump(s, 'pieceRuns')
+    if (run.mode === 'tempo' && run.acc >= 0.85 && !run.section) bump(s, 'tempoRuns')
   })
+  const after = masteryLevel(state.mastery?.[pieceId])
+  if (after > before && after >= 2) celebrate(after >= 5 ? 'big' : 'small', `Nouveau palier : ${LEVELS[after].name} !`, after === 6 ? '🏆' : '🎵')
 }
 /** Résultat pédale, connu un peu après la fin du passage. */
 export function recordPieceRunPedal(pieceId: string, t: number, ratio: number) {
@@ -297,10 +370,14 @@ export function togglePiecePin(pieceId: string) {
 }
 
 export function recordLesson(id: string, accuracy: number) {
+  const stars = starsFor(accuracy)
+  const prevStars = state.lessons[id]?.stars ?? 0
+  if (stars === 3 && prevStars < 3) celebrate('big', 'Leçon parfaite : 3 étoiles !', '🌟')
+  else if (stars >= 1 && prevStars === 0) celebrate('small', 'Leçon réussie !', '✅')
   mutate((s) => {
-    const stars = starsFor(accuracy)
     const prev = s.lessons[id]
     s.xp += stars * 10
+    if (stars >= 1) bump(s, 'lessons')
     s.lessons[id] = {
       stars: Math.max(prev?.stars ?? 0, stars),
       best: Math.max(prev?.best ?? 0, accuracy),

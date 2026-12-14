@@ -60,6 +60,7 @@ export function mergeStates(a: State, b: State): State {
     mastery,
     imported: [...imported.values()].sort((x, y) => x.addedAt - y.addedAt),
     deletedScores: deleted,
+    frozenDays: [...new Set([...(a.frozenDays ?? []), ...(b.frozenDays ?? [])])].sort().slice(-60),
     practiceDays: [...new Set([...(a.practiceDays ?? []), ...(b.practiceDays ?? [])])].sort().slice(-400),
     badges: { ...b.badges, ...a.badges },
     stats: {

@@ -2,14 +2,16 @@
 // suit le jeu au piano en mode "attente" ou "tempo", et peut jouer le morceau pour l'écouter.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
-import { audioNow, click, playNote, successSound } from '../music/audio'
+import { audioNow, click, drumBeat, playNote, successSound } from '../music/audio'
 import { isPedalDown, onPedal, pedalDetected, usePedal, type PedalEvent } from '../music/input'
 import { useNoteInput } from '../music/input'
 import { extractPedalMarks } from '../music/musicxml'
 import { midiLabel } from '../music/notes'
-import { recordNote, recordPieceRun, recordPieceRunPedal, starsFor, useStore } from '../store'
+import { recordNote, recordPieceRun, recordPieceRunPedal, starsFor, updateSettings, useStore } from '../store'
 import { Piano, type KeyMark } from './Piano'
 import { Stars } from './Stars'
+import { TimingChart, type Hit } from './TimingChart'
+import { celebrate } from '../ui/celebrate'
 
 export type Hands = 'both' | 'right' | 'left'
 export type PlayMode = 'wait' | 'tempo'
@@ -72,6 +74,7 @@ type Status = 'loading' | 'idle' | 'countin' | 'playing' | 'listening' | 'done' 
 
 const GOOD = '#16a34a'
 const BAD = '#dc2626'
+const LATE = '#e9a21f'
 
 function colorEl(el: SVGGElement | null, color: string) {
   if (!el) return
@@ -95,6 +98,10 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
   const [hands, setHands] = useState<Hands>(initialHands)
   const [tempoPct, setTempoPct] = useState(initialTempoPct)
   const [metronome, setMetronome] = useState(true)
+  // Batterie : accompagnement rythmique en mode tempo (réglage mémorisé).
+  const drums = !!settings.drums && !rhythmOnly
+  const drumsRef = useRef(drums)
+  drumsRef.current = drums
   const [autoOther, setAutoOther] = useState(true)
   const [showNames, setShowNames] = useState(!rhythmOnly)
   const [optionsOpen, setOptionsOpen] = useState(false)
@@ -113,6 +120,7 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
   const [ramp, setRamp] = useState(false)
   const [feedback, setFeedback] = useState<{ weak: number[]; timingMs: number | null; rampMsg?: string } | null>(null)
   const [recording, setRecording] = useState<RecNote[]>([])
+  const [timingLog, setTimingLog] = useState<Hit[]>([])
   const [pedalFb, setPedalFb] = useState<{ ok: number; total: number; misses: number[]; detected: boolean } | null>(null)
   const pedalDown = usePedal()
   // Indications de pédale de la partition (morceaux du parcours ou partitions importées).
@@ -133,6 +141,7 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
     secPerWhole: 3,
     beatSec: 0.75,
     beats: 4,
+    beatType: 4,
     nextClick: 0,
     clickCount: 0,
     autoIdx: 0,
@@ -150,6 +159,7 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
     enterT: new Map<number, number>(),
     validT: new Map<number, number>(),
     startedAt: 0,
+    hitLog: [] as Hit[],
   })
   const cfg = useRef({ mode, hands, tempoPct, metronome, autoOther, loopOn, loopFrom, loopTo, baseTempo, printed })
   cfg.current = { mode, hands, tempoPct, metronome, autoOther, loopOn, loopFrom, loopTo, baseTempo, printed }
@@ -436,6 +446,8 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
     r.enterT = new Map()
     r.validT = new Map()
     r.startedAt = performance.now()
+    r.hitLog = []
+    setTimingLog([])
     deferred.current = []
     if (cfg.current.printed) scoreRef.current?.scrollTo({ top: 0 })
     setPedalFb(null)
@@ -444,6 +456,7 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
     const ts = osmd.Sheet.SourceMeasures[0]?.ActiveTimeSignature
     r.beats = ts?.Numerator || 4
     const denom = ts?.Denominator || 4
+    r.beatType = denom
     r.secPerWhole = 240 / (cfg.current.baseTempo * (cfg.current.tempoPct / 100))
     r.beatSec = r.secPerWhole / denom
     r.start = a
@@ -522,6 +535,8 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
       } else if (res.accuracy < 0.9) rampMsg = 'Encore un passage à ce tempo avant d’accélérer.'
     }
     setFeedback({ weak, timingMs, rampMsg })
+    if (cfg.current.mode === 'tempo') setTimingLog([...r.hitLog])
+    if (res.accuracy >= 0.95 && !cfg.current.loopOn && r.correct >= 6) celebrate('small', res.accuracy === 1 ? 'Sans faute !' : `${Math.round(res.accuracy * 100)} % — superbe !`, res.accuracy === 1 ? '🌟' : '👏')
     setRecording([...r.rec])
     // La pédale s'enfonce souvent juste après la note : on laisse le temps au dernier geste.
     if (pedalMarks.length) {
@@ -571,9 +586,13 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
     const r = run.current
     const now = audioNow()
     const endTime = T(r.end) + stepDur(r.end)
-    if (cfg.current.metronome && !r.listen) {
+    const withDrums = drumsRef.current
+    if ((cfg.current.metronome && !r.listen) || withDrums) {
       while (r.nextClick < now + 0.15 && r.nextClick < endTime - 0.01) {
-        click(r.clickCount % r.beats === 0, r.nextClick)
+        const inBar = r.clickCount % r.beats
+        // Le décompte reste au métronome ; la batterie démarre avec la musique.
+        if (withDrums && r.nextClick >= r.t0 - 0.01) drumBeat(inBar, r.beats, r.beatType, r.nextClick, r.beatSec)
+        else if (!r.listen) click(inBar === 0, r.nextClick)
         r.clickCount++
         r.nextClick += r.beatSec
       }
@@ -737,10 +756,14 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
           hit.add(target.midi)
           r.hit.set(j, hit)
           r.correct++
-          r.deltas.push(now - T(j))
+          const delta = now - T(j)
+          r.deltas.push(delta)
+          r.hitLog.push({ x: stepsRef.current[j].time - stepsRef.current[r.start].time, d: delta })
           recordNote(null, true)
-          paint(target.el, GOOD)
-          if (!rhythmOnly) stepsRef.current[j].notes.filter((n) => n.midi === e.midi).forEach((n) => paint(n.el, GOOD))
+          // Juste mais décalé (plus de 90 ms) : orange plutôt que vert.
+          const col = Math.abs(delta) > 0.09 ? LATE : GOOD
+          paint(target.el, col)
+          if (!rhythmOnly) stepsRef.current[j].notes.filter((n) => n.midi === e.midi).forEach((n) => paint(n.el, col))
           return
         }
       }
@@ -821,6 +844,11 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
           <input type="range" min={30} max={120} step={5} value={tempoPct} onChange={(e) => setTempoPct(Number(e.target.value))} disabled={running} />
           {tempoPct}%
         </label>
+        {mode === 'tempo' && !rhythmOnly && (
+          <button className={`btn small drums-toggle ${drums ? 'on' : ''}`} onClick={() => updateSettings({ drums: !drums })} aria-pressed={drums} title="Une batterie t’accompagne en rythme">
+            🥁 Batterie
+          </button>
+        )}
         <button className="btn small options-toggle" onClick={() => setOptionsOpen((o) => !o)} aria-expanded={optionsOpen}>
           ⚙️ Options {optionsOpen ? '▴' : '▾'}
         </button>
@@ -830,6 +858,7 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
         {!rhythmOnly && <label><input type="checkbox" checked={showHints} onChange={(e) => { setShowHints(e.target.checked); if (!e.target.checked) setMarks({}) }} /> Touches à jouer</label>}
         {!rhythmOnly && <label><input type="checkbox" checked={fingerings} onChange={(e) => setFingerings(e.target.checked)} disabled={running} /> Doigtés</label>}
         <label><input type="checkbox" checked={metronome} onChange={(e) => setMetronome(e.target.checked)} /> Métronome</label>
+        {!rhythmOnly && <label title="Une batterie t’accompagne en mode tempo et quand tu écoutes"><input type="checkbox" checked={drums} onChange={(e) => updateSettings({ drums: e.target.checked })} /> 🥁 Batterie</label>}
         <label title="Après chaque passage réussi à 90 % ou plus en mode tempo, le tempo monte de 5 %"><input type="checkbox" checked={ramp} onChange={(e) => setRamp(e.target.checked)} /> Tempo progressif</label>
         {!rhythmOnly && <label><input type="checkbox" checked={autoOther} onChange={(e) => setAutoOther(e.target.checked)} /> L’appli joue l’autre main</label>}
         <label>
@@ -884,6 +913,7 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
                 <button className="link" onClick={() => workOn(feedback.weak[0])}>Travailler la mesure {feedback.weak[0]} en boucle, plus lentement →</button>
               </p>
             )}
+            {timingLog.length >= 4 && <TimingChart hits={timingLog} windowSec={window_()} />}
             {recording.length > 0 && (
               <button className="btn small" onClick={replay}>🎧 Réécouter ma version</button>
             )}

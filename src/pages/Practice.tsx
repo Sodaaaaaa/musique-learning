@@ -102,6 +102,14 @@ export function PracticePage({ sub }: { sub?: string }) {
     <div className="page">
       <h1>Entraînement</h1>
       <p className="muted">Des exercices courts, à faire quand tu veux, en plus des séances.</p>
+      <button className="card tile free-play-tile" onClick={() => go('/libre')}>
+        <span className="tile-icon" aria-hidden>🎹</span>
+        <span className="tile-body">
+          <strong>Jeu libre</strong>
+          <span className="muted small">Joue ce que tu veux : tes notes s’écrivent sur la portée, les accords sont reconnus. Avec enregistrement (fichier MIDI) et métronome / batterie.</span>
+        </span>
+        <span className="go" aria-hidden>→</span>
+      </button>
       {([
         ['Lire', [
           ['adaptatif', '🎯', 'Lecture adaptée', `20 notes parmi celles que tu as apprises (${pool.map((n) => noteLabel(n, s.settings.notation)).join(', ')}). Celles que tu rates reviennent plus souvent.`, 'violet'],
