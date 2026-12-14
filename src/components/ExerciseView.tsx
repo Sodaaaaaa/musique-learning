@@ -5,6 +5,7 @@ import { pieceById } from '../data/pieces'
 import { genSight } from '../music/sightreading'
 import { pieceToMusicXml, type PieceDef } from '../music/musicxml'
 import { Dynamics } from './Dynamics'
+import { PedalTrainer } from './PedalTrainer'
 import { EarTraining } from './EarTraining'
 import { KeyFinder } from './KeyFinder'
 import { NoteReading } from './NoteReading'
@@ -29,6 +30,7 @@ export function ExerciseView({ ex, onFinish }: { ex: Exercise; onFinish: (acc: n
   if (ex.kind === 'keys') return <KeyFinder targets={ex.targets} rounds={ex.rounds} onFinish={(a) => onFinish(a)} />
   if (ex.kind === 'reading') return <NoteReading pool={ex.pool} rounds={ex.durationSec ? undefined : (ex.rounds ?? 12)} durationSec={ex.durationSec} onFinish={onFinish} />
   if (ex.kind === 'ear') return <EarTraining pool={ex.pool} length={ex.length} rounds={ex.rounds} onFinish={(a) => onFinish(a)} />
+  if (ex.kind === 'pedal') return <PedalTrainer rounds={ex.rounds} onFinish={(a) => onFinish(a)} />
   if (ex.kind === 'dynamics') return <Dynamics levels={ex.levels} rounds={ex.rounds} onFinish={(a) => onFinish(a)} />
   if (ex.kind === 'rhythm') {
     return <ScorePlayer xml={rhythmXml} tempo={ex.tempo ?? 70} initialMode="tempo" initialHands="right" lockMode rhythmOnly onFinish={(r) => onFinish(r.accuracy)} />

@@ -1,9 +1,11 @@
 // Lecteur de partition interactif : affiche un MusicXML avec OpenSheetMusicDisplay,
 // suit le jeu au piano en mode "attente" ou "tempo", et peut jouer le morceau pour l'écouter.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
 import { audioNow, click, playNote, successSound } from '../music/audio'
+import { isPedalDown, onPedal, pedalDetected, usePedal, type PedalEvent } from '../music/input'
 import { useNoteInput } from '../music/input'
+import { extractPedalMarks } from '../music/musicxml'
 import { midiLabel } from '../music/notes'
 import { recordNote, starsFor, useStore } from '../store'
 import { Piano, type KeyMark } from './Piano'
@@ -94,6 +96,10 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
   const [ramp, setRamp] = useState(false)
   const [feedback, setFeedback] = useState<{ weak: number[]; timingMs: number | null; rampMsg?: string } | null>(null)
   const [recording, setRecording] = useState<RecNote[]>([])
+  const [pedalFb, setPedalFb] = useState<{ ok: number; total: number; misses: number[]; detected: boolean } | null>(null)
+  const pedalDown = usePedal()
+  // Indications de pédale de la partition (morceaux du parcours ou partitions importées).
+  const pedalMarks = useMemo(() => extractPedalMarks(xml), [xml])
 
   // État du moteur, hors rendu React.
   const run = useRef({
@@ -122,6 +128,10 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
     deltas: [] as number[],
     rec: [] as RecNote[],
     recT0: 0,
+    pedalEv: [] as PedalEvent[],
+    pedalInit: false,
+    enterT: new Map<number, number>(),
+    validT: new Map<number, number>(),
   })
   const cfg = useRef({ mode, hands, tempoPct, metronome, autoOther, loopOn, loopFrom, loopTo, baseTempo })
   cfg.current = { mode, hands, tempoPct, metronome, autoOther, loopOn, loopFrom, loopTo, baseTempo }
@@ -386,6 +396,11 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
     r.deltas = []
     r.rec = []
     r.recT0 = audioNow()
+    r.pedalEv = []
+    r.pedalInit = isPedalDown()
+    r.enterT = new Map()
+    r.validT = new Map()
+    setPedalFb(null)
     const [a, b] = computeRange()
     const osmd = osmdRef.current!
     const ts = osmd.Sheet.SourceMeasures[0]?.ActiveTimeSignature
@@ -431,6 +446,11 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
     }
     setFeedback({ weak, timingMs, rampMsg })
     setRecording([...r.rec])
+    // La pédale s'enfonce souvent juste après la note : on laisse le temps au dernier geste.
+    if (pedalMarks.length) {
+      const mode = cfg.current.mode
+      window.setTimeout(() => setPedalFb(evaluatePedal(mode)), 700)
+    }
     if (cfg.current.loopOn) {
       r.timer = window.setTimeout(() => start(), 1500)
     } else {
@@ -445,6 +465,7 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
     moveCursorTo(i)
     const step = stepsRef.current[i]
     r.pending = new Set(step.notes.filter(isUser).map((n) => n.midi))
+    r.enterT.set(i, audioNow())
     const dur = stepDur(i)
     if (cfg.current.autoOther) for (const n of step.notes) if (!isUser(n)) playNote(n.midi, dur, 0, 0.4)
     updateHints()
@@ -453,6 +474,7 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
   const advance = () => {
     const r = run.current
     if (r.status !== 'playing') return
+    r.validT.set(r.i, audioNow())
     if (r.i >= r.end) finish()
     else enterStep(r.i + 1)
   }
@@ -531,6 +553,68 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
     enterStep(r.start)
   }
 
+  // ---------- Pédale ----------
+  useEffect(
+    () =>
+      onPedal((e) => {
+        const r = run.current
+        if (r.status === 'playing' || r.status === 'countin') r.pedalEv.push(e)
+      }),
+    [],
+  )
+  /** Étape (accord) sur laquelle tombe une indication de pédale. */
+  const stepAt = (time: number) => {
+    const steps = stepsRef.current
+    return steps.findIndex((s) => s.time >= time - 1e-6) // -1 : après la dernière note (pédale finale relevée)
+  }
+  /** Ce que la pédale doit faire sur chaque étape, et son état attendu ensuite. */
+  const pedalPlan = useMemo(() => {
+    const at = new Map<number, 'down' | 'up' | 'change'>()
+    return { at, ready: false }
+  }, [pedalMarks])
+  const ensurePedalPlan = () => {
+    if (pedalPlan.ready || !stepsRef.current.length) return pedalPlan
+    for (const m of pedalMarks) {
+      const k = stepAt(m.time)
+      if (k >= 0) pedalPlan.at.set(k, m.type)
+    }
+    pedalPlan.ready = true
+    return pedalPlan
+  }
+  const expectedDownAt = (i: number) => {
+    let down = false
+    for (const [k, type] of ensurePedalPlan().at) if (k <= i) down = type !== 'up'
+    return down
+  }
+  const evaluatePedal = (mode: PlayMode) => {
+    const r = run.current
+    const ev = r.pedalEv
+    const stateAt = (t: number) => {
+      let s = r.pedalInit
+      for (const e of ev) if (e.t <= t) s = e.down
+      return s
+    }
+    const upBetween = (a: number, b: number) => !stateAt(a) || ev.some((e) => !e.down && e.t >= a && e.t <= b)
+    let ok = 0
+    let total = 0
+    const misses: number[] = []
+    for (const [i, type] of ensurePedalPlan().at) {
+      if (i < r.start || i > r.end) continue
+      const anchor = mode === 'wait' ? r.validT.get(i) : T(i)
+      if (anchor === undefined) continue
+      const from = (mode === 'wait' ? (r.enterT.get(i) ?? anchor) : anchor) - 0.3
+      total++
+      const good =
+        type === 'down' ? stateAt(anchor + 0.6) : type === 'up' ? upBetween(from, anchor + 0.6) : ev.some((e) => !e.down && e.t >= from && e.t <= anchor + 0.6) && stateAt(anchor + 0.9)
+      if (good) ok++
+      else {
+        const m = stepsRef.current[i].measure + 1
+        if (!misses.includes(m)) misses.push(m)
+      }
+    }
+    return { ok, total, misses: misses.slice(0, 3), detected: pedalDetected() || ev.length > 0 }
+  }
+
   // ---------- Entrée piano ----------
   useNoteInput((e) => {
     const r = run.current
@@ -607,6 +691,15 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
 
   const running = status === 'playing' || status === 'countin' || status === 'listening'
   const r = run.current
+  // Pastille pédale : ce que la partition demande ici, et si ton pied suit.
+  const pedalHint = (() => {
+    if (!pedalMarks.length || !stepsRef.current.length) return null
+    const i = cursorIdx.current
+    const action = running ? ensurePedalPlan().at.get(i) : undefined
+    const want = expectedDownAt(i)
+    const label = action === 'down' ? 'Enfonce la pédale' : action === 'up' ? 'Relève la pédale' : action === 'change' ? 'Change la pédale' : want ? 'Pédale enfoncée' : 'Pédale relevée'
+    return { label, ok: !running || action === 'change' || want === pedalDown }
+  })()
   const effectiveTempo = Math.round(baseTempo * (tempoPct / 100))
 
   return (
@@ -666,6 +759,7 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
       {status === 'error' && <p className="error">Impossible de lire cette partition : {error}</p>}
 
       <div className="player-status">
+        {pedalHint && <span className={`pill pedal-hint ${pedalHint.ok ? 'ok' : 'ko'} ${pedalDown ? 'down' : ''}`} title="Le pied de la pédale de résonance">🦶 {pedalHint.label}</span>}
         {status === 'countin' && <span className="pill">Prépare-toi… {Array.from({ length: r.beats }, (_, k) => k + 1).join(', ')}</span>}
         {(status === 'playing' || status === 'countin') && (
           <span className="pill">
@@ -704,6 +798,18 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
         )}
       </div>
 
+      {pedalFb && pedalFb.total > 0 && (
+        <div className="feedback card">
+          {pedalFb.detected ? (
+            <p className="small">
+              🦶 Pédale : <strong>{pedalFb.ok} / {pedalFb.total}</strong> bien placée{pedalFb.ok > 1 ? 's' : ''}.
+              {pedalFb.misses.length > 0 ? ` À revoir mesure${pedalFb.misses.length > 1 ? 's' : ''} ${pedalFb.misses.join(', ')} : relève et renfonce le pied juste après avoir joué l’accord.` : ' Bravo, le pied suit la partition 👌'}
+            </p>
+          ) : (
+            <p className="small muted">🦶 Ce morceau utilise la pédale, mais elle n’a pas été détectée. Branche ton piano avec sa pédale (ou, sur ordinateur, utilise la touche Maj).</p>
+          )}
+        </div>
+      )}
       <Piano from={range[0]} to={range[1]} marks={marks} fingers={fingerMarks} />
     </div>
   )

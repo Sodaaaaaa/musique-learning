@@ -383,3 +383,9 @@ main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 60px; }
 .skip-test .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .part-title { margin: 28px 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--accent); }
 .level-title { margin: 20px 0 8px; }
+.pedal-pill { font-size: 16px; line-height: 1; padding: 3px 6px; border-radius: 999px; background: var(--accent-soft); }
+.pedal-hint { border: 2px solid transparent; }
+.pedal-hint.ok { border-color: var(--good); }
+.pedal-hint.ko { border-color: #dc2626; background: #fee2e2; }
+.pedal-hint.down { font-weight: 700; }
+.pedal-state.down { background: var(--accent); color: #fff; }

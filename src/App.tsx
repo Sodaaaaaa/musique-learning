@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { initComputerKeyboard, initMidi, setMidiThroughApp, useMidiStatus } from './music/input'
+import { initComputerKeyboard, initMidi, setMidiThroughApp, useMidiStatus, usePedal } from './music/input'
 import { loadPiano, unlockAudioOnGesture } from './music/audio'
 import { useStore } from './store'
 import { useRoute } from './router'
@@ -28,6 +28,7 @@ const NAV = [
 export default function App() {
   const route = useRoute()
   const midi = useMidiStatus()
+  const pedal = usePedal()
   const appSound = useStore().settings.appSound
   useEffect(() => {
     setMidiThroughApp(appSound)
@@ -73,6 +74,7 @@ export default function App() {
         <div className="topbar-right">
           <SessionTimer />
           <AccountButton />
+          {pedal && <span className="pedal-pill" title="Pédale de résonance enfoncée">🦶</span>}
           <span className={midi.devices.length ? 'midi-dot on' : 'midi-dot'} title={midi.devices.length ? `MIDI : ${midi.devices.join(', ')}` : 'Aucun piano MIDI détecté'} />
         </div>
       </header>

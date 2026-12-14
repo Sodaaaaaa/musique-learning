@@ -8,6 +8,7 @@
 //             t (croche de triolet, par groupes de 3) ; "." = pointée
 //   "~"     : liée à la note suivante de même hauteur (elle n'est pas rejouée)
 //   "!p", "!mf", "!f"… : nuance
+//   "!ped" : enfoncer la pédale · "!*" : la relever · "!ped^" : la changer (relever puis renfoncer)
 //   ex. "C4q:1 D4q:2 E4h:3 | C4+E4+G4w | rh"
 
 export interface PieceDef {
@@ -20,6 +21,8 @@ export interface PieceDef {
   beatType?: number // unité de temps : 4 (noire, défaut) ou 8 (croche, ex. 6/8)
   key?: number // armure : nombre de dièses (>0) ou de bémols (<0)
   pickup?: boolean // la 1re mesure est une anacrouse (incomplète)
+  /** Écriture de la pédale : « Ped. … ✱ » (défaut) ou ligne avec crochets. */
+  pedal?: 'sign' | 'line'
   rh: string
   lh?: string
   description?: string
@@ -71,6 +74,15 @@ function accidentalXml(p: string, state: Map<string, number>, key: Record<string
 interface HandState {
   ties: Set<string> // hauteurs liées depuis la note précédente
   key: Record<string, number>
+  pedalLine: boolean
+}
+
+function pedalXml(kind: 'start' | 'stop' | 'change', staff: number, line: boolean): string {
+  const attrs = line ? 'line="yes" sign="no"' : 'line="no" sign="yes"'
+  const one = (type: string) => `<direction placement="below"><direction-type><pedal type="${type}" ${attrs}/></direction-type><staff>${staff}</staff></direction>`
+  // En écriture « Ped. ✱ », un changement s'écrit « ✱ Ped. ».
+  if (kind === 'change') return line ? one('change') : one('stop') + one('start')
+  return one(kind)
 }
 
 /** Convertit une mesure d'une main en XML ; renvoie aussi sa durée totale. */
@@ -83,6 +95,10 @@ function measureXml(src: string, staff: number, voice: number, full: number, han
   let triplet = 0
   for (const tok of tokens) {
     // Nuance : « !p », « !mf », « !f »… s'affiche sous/au-dessus de la note suivante.
+    if (tok === '!ped' || tok === '!*' || tok === '!ped^') {
+      xml += pedalXml(tok === '!ped' ? 'start' : tok === '!*' ? 'stop' : 'change', staff, hand.pedalLine)
+      continue
+    }
     if (tok.startsWith('!')) {
       const dyn = tok.slice(1)
       if (!/^(ppp|pp|p|mp|mf|f|ff|fff)$/.test(dyn)) throw new Error(`Nuance inconnue : "${tok}"`)
@@ -147,8 +163,9 @@ export function pieceToMusicXml(p: PieceDef): string {
   if (lh && lh.length !== rh.length) throw new Error(`${p.id} : nombre de mesures différent entre les mains`)
   const staves = lh ? 2 : 1
   const key = keyAlters(p.key ?? 0)
-  const right: HandState = { ties: new Set(), key }
-  const left: HandState = { ties: new Set(), key }
+  const pedalLine = p.pedal === 'line'
+  const right: HandState = { ties: new Set(), key, pedalLine }
+  const left: HandState = { ties: new Set(), key, pedalLine }
   let measures = ''
   rh.forEach((src, i) => {
     const num = p.pickup ? i : i + 1
@@ -188,4 +205,63 @@ export function singleNoteXml(note: string, clef: 'G' | 'F'): string {
   const measure = `<measure number="1"><attributes><divisions>${DIV}</divisions><key><fifths>0</fifths></key><time print-object="no"><beats>4</beats><beat-type>4</beat-type></time><clef>${clefXml}</clef></attributes>
 <note>${pitchXml(note)}<duration>48</duration><voice>1</voice><type>whole</type>${accidentalXml(note, new Map(), {})}</note></measure>`
   return wrap('', undefined, measure)
+}
+
+export interface PedalMark {
+  /** Position dans la partition, en rondes depuis le début (comme les temps du curseur). */
+  time: number
+  type: 'down' | 'up' | 'change'
+}
+
+/** Repère les indications de pédale d'une partition MusicXML (y compris importée). */
+export function extractPedalMarks(xml: string): PedalMark[] {
+  let doc: Document
+  try {
+    doc = new DOMParser().parseFromString(xml, 'application/xml')
+  } catch {
+    return []
+  }
+  const part = doc.querySelector('part')
+  if (!part) return []
+  const marks: PedalMark[] = []
+  let divisions = 1
+  let measureStart = 0 // en rondes
+  for (const measure of Array.from(part.children).filter((c) => c.tagName === 'measure')) {
+    let pos = 0 // en divisions depuis le début de la mesure
+    let maxPos = 0
+    let lastDur = 0
+    for (const el of Array.from(measure.children)) {
+      const tag = el.tagName
+      const dur = Number(el.querySelector(':scope > duration')?.textContent ?? 0)
+      if (tag === 'attributes') {
+        const d = el.querySelector('divisions')
+        if (d) divisions = Number(d.textContent) || divisions
+      } else if (tag === 'note') {
+        if (el.querySelector(':scope > grace')) continue
+        if (el.querySelector(':scope > chord')) {
+          maxPos = Math.max(maxPos, pos - lastDur + dur)
+          continue
+        }
+        pos += dur
+        lastDur = dur
+      } else if (tag === 'backup') pos -= dur
+      else if (tag === 'forward') pos += dur
+      else if (tag === 'direction') {
+        const offset = Number(el.querySelector(':scope > offset')?.textContent ?? 0)
+        for (const ped of Array.from(el.querySelectorAll('pedal'))) {
+          const t = ped.getAttribute('type')
+          const type = t === 'start' ? 'down' : t === 'stop' ? 'up' : t === 'change' ? 'change' : null
+          if (!type) continue
+          const time = measureStart + (pos + offset) / divisions / 4
+          // « ✱ Ped. » au même endroit = un changement de pédale.
+          const prev = marks[marks.length - 1]
+          if (type === 'down' && prev && prev.type === 'up' && Math.abs(prev.time - time) < 1e-6) prev.type = 'change'
+          else marks.push({ time, type })
+        }
+      }
+      maxPos = Math.max(maxPos, pos)
+    }
+    measureStart += maxPos / divisions / 4
+  }
+  return marks
 }

@@ -13,6 +13,7 @@ const EXTRA: Record<string, { title: string; ex: Exercise }> = {
   rythme: { title: 'Rythme à 4 temps', ex: { kind: 'rhythm', title: 'Rythme', patterns: ['q q q q', 'h h', 'q q h', 'h q q', 'q rq q rq', 'e e q h', 'q e e q q', 'w'], bars: 4, tempo: 70 } },
   valse: { title: 'Rythme à 3 temps', ex: { kind: 'rhythm', title: 'Valse', patterns: ['h q', 'q q q', 'h.', 'q h'], bars: 4, tempo: 80, beats: 3 } },
   oreille: { title: 'Jouer d’oreille', ex: { kind: 'ear', title: 'Oreille', pool: ['C4', 'D4', 'E4', 'F4', 'G4'], length: 3, rounds: 6 } },
+  pedale: { title: 'La pédale', ex: { kind: 'pedal', title: 'Pédale', rounds: 6 } },
   nuances: { title: 'Doux, moyen, fort', ex: { kind: 'dynamics', title: 'Nuances', levels: ['p', 'mf', 'f'], rounds: 10 } },
 }
 
@@ -129,6 +130,10 @@ export function PracticePage({ sub }: { sub?: string }) {
         <button className="card tile" onClick={() => go('/entrainement/oreille')}>
           <h2>👂 Jouer d’oreille</h2>
           <p className="muted">Écoute 3 notes, rejoue-les. Comme un perroquet musicien !</p>
+        </button>
+        <button className="card tile" onClick={() => go('/entrainement/pedale')}>
+          <h2>🦶 Pédale</h2>
+          <p className="muted">Changer la pédale juste après l’accord, pour un son lié sans mélange.</p>
         </button>
         <button className="card tile" onClick={() => go('/entrainement/nuances')}>
           <h2>🎚️ Nuances</h2>

@@ -1,7 +1,7 @@
 // Bus d'entrée unique : piano MIDI, clavier virtuel à l'écran et clavier d'ordinateur
 // émettent tous les mêmes événements "note jouée / relâchée".
 import { useEffect, useRef, useSyncExternalStore } from 'react'
-import { noteOff, noteOn, releaseAll, setSustain } from './audio'
+import { audioNow, noteOff, noteOn, releaseAll, setSustain } from './audio'
 
 export type InputSource = 'midi' | 'virtual' | 'keyboard'
 export interface NoteEvent {
@@ -60,6 +60,46 @@ export function usePressedNotes(): ReadonlySet<number> {
   )
 }
 
+// ---------- Pédale de résonance ----------
+// Le piano envoie le contrôleur 64 (« sustain ») : 0 = relevée, 127 = enfoncée
+// (certains pianos envoient des valeurs intermédiaires : on coupe à 64).
+export interface PedalEvent {
+  down: boolean
+  /** Instant, sur l'horloge audio (comme les notes). */
+  t: number
+  source: InputSource
+}
+let pedalDown = false
+let pedalSeen = false
+const pedalSubscribers = new Set<(e: PedalEvent) => void>()
+const pedalListeners = new Set<() => void>()
+export function emitPedal(down: boolean, source: InputSource) {
+  if (source === 'midi') pedalSeen = true
+  if (down === pedalDown) return
+  pedalDown = down
+  // Le son de l'appli suit la pédale pour les claviers qu'elle sonorise.
+  if (source !== 'midi' || midiThroughApp) setSustain(down)
+  const e = { down, t: audioNow(), source }
+  pedalSubscribers.forEach((s) => s(e))
+  pedalListeners.forEach((l) => l())
+}
+export const isPedalDown = () => pedalDown
+/** La pédale du piano MIDI a-t-elle déjà envoyé un signal ? */
+export const pedalDetected = () => pedalSeen
+export function onPedal(fn: (e: PedalEvent) => void): () => void {
+  pedalSubscribers.add(fn)
+  return () => pedalSubscribers.delete(fn)
+}
+export function usePedal(): boolean {
+  return useSyncExternalStore(
+    (l) => {
+      pedalListeners.add(l)
+      return () => pedalListeners.delete(l)
+    },
+    () => pedalDown,
+  )
+}
+
 // ---------- MIDI ----------
 /** iPhone / iPad (iPadOS se présente comme un Mac tactile). Tous leurs navigateurs utilisent
  *  le moteur d'Apple, qui ne gère pas le Web MIDI. */
@@ -102,7 +142,7 @@ export async function initMidi() {
       const vel = data[2]
       // Pédale de sustain (contrôleur 64)
       if (cmd === 0xb0 && midi === 64) {
-        if (midiThroughApp) setSustain(vel >= 64)
+        emitPedal(vel >= 64, 'midi')
         return
       }
       if (cmd === 0x90 && vel > 0) emitNote({ type: 'on', midi, velocity: vel / 127, source: 'midi' })
@@ -147,6 +187,8 @@ export function initComputerKeyboard() {
   }
   window.addEventListener('keydown', (e) => {
     if (e.repeat || isTyping(e) || e.ctrlKey || e.metaKey || e.altKey) return
+    // Sans piano : la touche Maj fait office de pédale.
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') return emitPedal(true, 'keyboard')
     if (e.code === 'ArrowLeft') keyboardOctaveBase = Math.max(36, keyboardOctaveBase - 12)
     if (e.code === 'ArrowRight') keyboardOctaveBase = Math.min(84, keyboardOctaveBase + 12)
     const off = KEY_OFFSETS[e.code]
@@ -156,6 +198,7 @@ export function initComputerKeyboard() {
     emitNote({ type: 'on', midi, velocity: 0.6, source: 'keyboard' })
   })
   window.addEventListener('keyup', (e) => {
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') return emitPedal(false, 'keyboard')
     const midi = active.get(e.code)
     if (midi === undefined) return
     active.delete(e.code)

@@ -32,6 +32,7 @@ export function exerciseMinutes(ex: Exercise): number {
   if (ex.kind === 'rhythm') return Math.max(1.5, Math.round(((ex.bars * (ex.beats ?? 4) * 60) / (ex.tempo ?? 70) * 2.5 + 20) / 60 * 2) / 2)
   if (ex.kind === 'ear') return Math.max(1, Math.round((ex.rounds * (6 + ex.length * 2)) / 60 * 2) / 2)
   if (ex.kind === 'sight') return ex.level >= 8 ? 3 : 2
+  if (ex.kind === 'pedal') return 2
   if (ex.kind === 'dynamics') return Math.max(1, Math.round((ex.rounds * 5) / 60 * 2) / 2)
   return pieceMinutes(ex.pieceId)
 }
@@ -309,7 +310,7 @@ export function planItemTitle(it: PlanItem): string {
 export function planItemIcon(it: PlanItem): string {
   if (it.kind === 'tip') return '💡'
   if (it.kind === 'lesson') return '📖'
-  return { piece: '🎵', keys: '🎹', reading: '🎯', rhythm: '🥁', ear: '👂', dynamics: '🎚️', sight: '👀' }[it.ex.kind]
+  return { piece: '🎵', keys: '🎹', reading: '🎯', rhythm: '🥁', ear: '👂', dynamics: '🎚️', sight: '👀', pedal: '🦶' }[it.ex.kind]
 }
 
 /** « 30 s », « 2 min », « 1 min 30 ». */

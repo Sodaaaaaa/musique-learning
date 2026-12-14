@@ -582,6 +582,113 @@ export const ADVANCED_UNITS: Unit[] = [
   },
   // =====================================================================
   {
+    id: 'u-pedale',
+    title: 'La pédale',
+    emoji: '🦶',
+    lessons: [
+      {
+        id: 'l-pedale',
+        title: 'La pédale de résonance',
+        minutes: 7,
+        goal: 'Comprendre et utiliser la pédale de ton piano.',
+        steps: [
+          {
+            title: 'Ta pédale',
+            text: [
+              'Un piano à queue a trois pédales, mais la seule vraiment indispensable est celle **de droite** : la **pédale de résonance** (on dit aussi « pédale forte » ou *sustain*). Sur un piano numérique avec **une seule pédale**, c’est elle.',
+              'Elle se branche à l’arrière du piano, sur la prise **Sustain** (ou *Pedal*). Quand tu l’enfonces, l’appli la voit : la pastille 🦶 s’affiche en haut de l’écran.',
+            ],
+          },
+          {
+            title: 'Ce qu’elle fait',
+            text: [
+              'Sur un piano acoustique, chaque corde a un **étouffoir** en feutre qui l’arrête quand tu lâches la touche. La pédale **soulève tous les étouffoirs** : les notes continuent de sonner, même doigts levés, et les cordes vibrent ensemble. Le son devient plus riche, plus « rond ».',
+              'Revers de la médaille : si tu la gardes trop longtemps, les accords se **mélangent** et ça devient flou. Tout l’art est de la **changer au bon moment**.',
+            ],
+          },
+          {
+            title: 'La position du pied',
+            text: [
+              '**Talon posé au sol**, juste devant la pédale. C’est l’avant du pied qui appuie, comme sur l’accélérateur d’une voiture, sans lever la jambe.',
+              'Le pied gauche reste à plat, un peu en arrière : il t’aide à garder l’équilibre.',
+            ],
+          },
+        ],
+        exercises: [
+          { kind: 'pedal', title: 'Découvrir la pédale', rounds: 4, howto: 'Suis les consignes : enfonce, joue, relève… puis change la pédale après chaque accord.' },
+          { kind: 'piece', title: 'Premiers pas avec la pédale', pieceId: 'pedale-simple', mode: 'wait', hands: 'both', howto: '« Ped. » : enfonce. « ✱ » : relève. Ici, à chaque nouvel accord, relève et renfonce aussitôt.' },
+        ],
+        recap: ['Une seule pédale = la pédale de résonance (droite).', 'Talon au sol, l’avant du pied appuie.', 'Pédale = les notes continuent de sonner.'],
+        tipId: 'back',
+      },
+      {
+        id: 'l-pedale-lire',
+        title: 'Lire la pédale sur la partition',
+        minutes: 7,
+        goal: 'Reconnaître les deux façons d’écrire la pédale.',
+        steps: [
+          {
+            title: '« Ped. » et « ✱ »',
+            text: [
+              'Sous la portée de la main gauche, **Ped.** (écrit en lettres stylisées) veut dire **enfonce la pédale**, et l’étoile **✱** veut dire **relève-la**.',
+              '« ✱ Ped. » collés l’un à l’autre : relève et renfonce aussitôt, c’est un **changement de pédale**.',
+            ],
+          },
+          {
+            title: 'La ligne de pédale',
+            text: [
+              'Les partitions modernes dessinent plutôt une **ligne** sous la portée : un petit **crochet au début** (enfonce), la **ligne** pendant que tu gardes le pied enfoncé, et un **crochet à la fin** (relève).',
+              'Au milieu, un petit **pic en forme de toit ∧** = **change la pédale** à cet endroit : relève et renfonce tout de suite.',
+            ],
+          },
+          {
+            title: 'Pas de signe ?',
+            text: [
+              'Beaucoup de partitions n’écrivent pas la pédale du tout, ou juste « **con pedale** » (avec pédale) au début : c’est au pianiste de choisir. La règle de base : **on change la pédale à chaque changement d’accord**.',
+              'Et **senza pedale** = sans pédale.',
+            ],
+          },
+        ],
+        exercises: [
+          { kind: 'piece', title: 'Arpèges avec pédale (attente)', pieceId: 'arpeges-pedale', mode: 'wait', hands: 'both', howto: 'Suis la ligne sous la portée : un pic au début de chaque mesure = change la pédale.' },
+          { kind: 'piece', title: 'Arpèges avec pédale (tempo)', pieceId: 'arpeges-pedale', mode: 'tempo', hands: 'both', tempoPct: 75, howto: 'La pastille 🦶 te dit ce que demande la partition : elle passe au rouge si ton pied ne suit pas.' },
+        ],
+        recap: ['Ped. = enfoncer, ✱ = relever.', 'Ligne : crochet = enfoncer/relever, pic ∧ = changer.', 'Sans indication : changer à chaque accord.'],
+        tipId: 'eyes',
+      },
+      {
+        id: 'l-pedale-syncopee',
+        title: 'La pédale qui lie les accords',
+        minutes: 8,
+        goal: 'Changer la pédale juste après l’accord, pour un son lié sans mélange.',
+        steps: [
+          {
+            title: 'Le secret des pianistes',
+            text: [
+              'Si tu relèves la pédale **en même temps** que tu joues le nouvel accord, il y a un petit trou dans le son. Si tu la relèves **trop tard**, les deux accords se mélangent.',
+              'La bonne façon, la **pédale syncopée** : **1.** joue le nouvel accord, **2.** relève le pied tout de suite après, **3.** renfonce-le. Le pied est toujours **un tout petit peu en retard** sur les doigts.',
+            ],
+          },
+          {
+            title: 'Pourquoi ça marche',
+            text: [
+              'Pendant le court instant où le pied est relevé, le nouvel accord est tenu par **tes doigts** : il continue de sonner, tandis que l’ancien s’éteint. Puis la pédale le reprend.',
+              'Dis-le à voix haute au début : « **accord… pied** », « **accord… pied** ».',
+            ],
+          },
+        ],
+        exercises: [
+          { kind: 'pedal', title: 'Accord… pied', rounds: 6, howto: 'Joue l’accord, garde les doigts enfoncés, puis relève et renfonce la pédale.' },
+          { kind: 'piece', title: 'La pédale qui lie (attente)', pieceId: 'pedale-legato', mode: 'wait', hands: 'both', howto: 'À chaque pic de la ligne : accord d’abord, pied ensuite.' },
+          { kind: 'piece', title: 'La pédale qui lie (tempo)', pieceId: 'pedale-legato', mode: 'tempo', hands: 'both', tempoPct: 80, howto: 'La basse saute : c’est la pédale qui tient le son pendant le saut. Écoute que rien ne se mélange.' },
+        ],
+        recap: ['Pédale syncopée : accord, puis le pied se relève et se renfonce.', 'Le pied arrive juste après les doigts.'],
+        tipId: 'relax-hand',
+      },
+    ],
+  },
+  // =====================================================================
+  {
     id: 'u-mineur',
     part: 'Partie 3 · Jouer de vrais morceaux',
     title: 'Le mode mineur et l’expression',
@@ -860,7 +967,7 @@ export const ADVANCED_UNITS: Unit[] = [
         ],
         exercises: [
           { kind: 'piece', title: 'La basse seule', pieceId: 'canon', mode: 'tempo', hands: 'left', tempoPct: 80, howto: 'Apprends-la par cœur : elle revient sans cesse.' },
-          { kind: 'piece', title: 'Deux mains', pieceId: 'canon', mode: 'tempo', hands: 'both', tempoPct: 80, howto: 'Joue legato, très chantant. Les deux mains changent de note ensemble.' },
+          { kind: 'piece', title: 'Deux mains', pieceId: 'canon', mode: 'tempo', hands: 'both', tempoPct: 80, howto: 'Joue legato, très chantant. Change la pédale sur chaque note de la basse (suis les pics de la ligne).' },
         ],
         recap: ['2 dièses (Fa♯, Do♯) = Ré majeur.', 'Basse obstinée = motif qui se répète.'],
         tipId: 'symmetric',
@@ -896,34 +1003,6 @@ export const ADVANCED_UNITS: Unit[] = [
     emoji: '🎩',
     lessons: [
       {
-        id: 'l-pedale',
-        title: 'La pédale',
-        minutes: 6,
-        goal: 'Comprendre la pédale de résonance.',
-        steps: [
-          {
-            title: 'La pédale de droite',
-            text: [
-              'Ton piano a une **pédale de résonance** (sustain) : tant qu’elle est enfoncée, les notes continuent de sonner même quand tu lèves les doigts. Elle relie et enrichit le son.',
-              'Le talon reste au sol, c’est l’avant du pied qui appuie.',
-            ],
-          },
-          {
-            title: 'La pédale « syncopée »',
-            text: [
-              'Pour changer d’accord sans mélanger les sons : joue le nouvel accord, **puis** lève et rabaisse aussitôt la pédale. Le pied arrive **juste après** les doigts.',
-              'Règle simple : on change de pédale **à chaque changement d’accord**. L’appli ne lit pas encore la pédale : écoute le résultat.',
-            ],
-          },
-        ],
-        exercises: [
-          { kind: 'piece', title: 'Arpèges avec pédale', pieceId: 'arpeges-do', mode: 'tempo', hands: 'both', tempoPct: 70, howto: 'Enfonce la pédale au début de chaque mesure et change-la à la mesure suivante.' },
-          { kind: 'piece', title: 'Canon avec pédale', pieceId: 'canon', mode: 'tempo', hands: 'both', tempoPct: 80, howto: 'Change la pédale à chaque note de la basse (toutes les blanches).' },
-        ],
-        recap: ['Pédale = les notes résonnent.', 'On la change à chaque accord, juste après les doigts.'],
-        tipId: 'back',
-      },
-      {
         id: 'l-gymnopedie',
         title: 'Satie : Gymnopédie n° 1',
         minutes: 10,
@@ -933,7 +1012,7 @@ export const ADVANCED_UNITS: Unit[] = [
             title: 'Lent et douloureux',
             text: [
               'Erik Satie, 1888. La gauche alterne une **basse grave** (sur 1) et un **accord** (sur 2), en **sautant** d’une octave et demie. La droite chante une mélodie très simple par-dessus.',
-              'Pour le saut : regarde le clavier **une fraction de seconde avant**, et laisse le bras voyager tout en souplesse. Avec la pédale à chaque mesure.',
+              'Pour le saut : regarde le clavier **une fraction de seconde avant**, et laisse le bras voyager tout en souplesse. La **pédale** change à chaque mesure : c’est elle qui tient la basse pendant que la main saute vers l’accord.',
             ],
           },
         ],
@@ -983,7 +1062,7 @@ export const ADVANCED_UNITS: Unit[] = [
         exercises: [
           { kind: 'piece', title: 'Mesures 1 à 4', pieceId: 'prelude-bach', mode: 'wait', hands: 'both', measures: [1, 4], howto: 'Main droite 1-2-3 sur chaque accord. La gauche tient ses deux notes.' },
           { kind: 'piece', title: 'Mesures 5 à 12', pieceId: 'prelude-bach', mode: 'wait', hands: 'both', measures: [5, 12], howto: 'Chaque accord change d’une ou deux notes seulement : cherche ce qui bouge.' },
-          { kind: 'piece', title: 'Tout le prélude (tempo)', pieceId: 'prelude-bach', mode: 'tempo', hands: 'both', tempoPct: 70, howto: 'Régulier comme un ruisseau. Avec la pédale à chaque mesure si tu veux.' },
+          { kind: 'piece', title: 'Tout le prélude (tempo)', pieceId: 'prelude-bach', mode: 'tempo', hands: 'both', tempoPct: 70, howto: 'Régulier comme un ruisseau. La pédale change au début de chaque mesure (accord, puis pied).' },
         ],
         recap: ['Une mesure = un accord égrené.', 'Plaquer l’accord avant de l’égrener.'],
         tipId: 'eyes',

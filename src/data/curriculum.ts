@@ -15,6 +15,8 @@ export type Exercise =
   | { kind: 'rhythm'; title: string; patterns: string[]; bars: number; tempo?: number; beats?: number; beatType?: number; howto?: string }
   /** Oreille : l'appli joue le Do de référence puis `length` notes de `pool`, l'élève les rejoue. */
   | { kind: 'ear'; title: string; pool: string[]; length: number; rounds: number; howto?: string }
+  /** Pédale : la découvrir, puis changer la pédale juste après l'accord. */
+  | { kind: 'pedal'; title: string; rounds: number; howto?: string }
   /** Nuances : jouer doux (p), moyen (mf) ou fort (f) avec la force de frappe du piano. */
   | { kind: 'dynamics'; title: string; levels: ('p' | 'mf' | 'f')[]; rounds: number; howto?: string }
 
