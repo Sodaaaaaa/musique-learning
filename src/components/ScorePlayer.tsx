@@ -876,15 +876,15 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
       <div className="player-toolbar">
         <div className="group">
           {!running ? (
-            <button className="btn primary" data-pedal onClick={start} disabled={status === 'loading' || status === 'error'}>
+            <button className="btn primary" data-pedal data-back={status === 'done' ? '' : undefined} onClick={start} disabled={status === 'loading' || status === 'error'}>
               ▶ {status === 'done' ? 'Rejouer' : 'Jouer'}
             </button>
           ) : (
-            <button className="btn" onClick={() => { stop(); resetColors() }}>
+            <button className="btn" data-back onClick={() => { stop(); resetColors() }}>
               ■ Arrêter
             </button>
           )}
-          <button className="btn" onClick={() => startTimed(true)} disabled={running || status === 'loading'}>
+          <button className="btn" data-listen onClick={() => startTimed(true)} disabled={running || status === 'loading'}>
             🔊 Écouter
           </button>
         </div>

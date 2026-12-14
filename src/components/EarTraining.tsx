@@ -106,7 +106,7 @@ export function EarTraining({ pool, length, rounds, onFinish }: Props) {
       <p className="ask">👂 Écoute, puis rejoue {length > 1 ? `les ${length} notes` : 'la note'}</p>
       <p className="muted">D’abord le <strong>Do</strong> (repère), puis {length > 1 ? 'les notes à retrouver' : 'la note à retrouver'}{length > 1 ? ` · note ${pos + 1}/${length}` : ''}</p>
       <div className="actions" style={{ justifyContent: 'center' }}>
-        <button className="btn" onClick={() => play(seq)}>🔊 Réécouter</button>
+        <button data-listen className="btn" onClick={() => play(seq)}>🔊 Réécouter</button>
       </div>
       {reveal && <p className="small">Indice : c’est un <strong>{midiLabel(seq[pos], settings.notation)}</strong> (touche allumée).</p>}
       <AssistPiano from={Math.min(48, lo - (lo % 12))} to={Math.max(72, hi + (11 - (hi % 12)))} marks={marks} labels={reveal || undefined} help={reveal} />

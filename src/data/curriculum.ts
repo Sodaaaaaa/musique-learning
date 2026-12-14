@@ -243,7 +243,7 @@ export const CURRICULUM: Unit[] = [
             title: 'Le mode attente',
             text: [
               'En **mode attente**, la partition t’attend : joue la note sous le curseur vert, il avance tout seul. Aucune pression de temps.',
-              'Clique d’abord sur **🔊 Écouter** pour entendre le morceau.',
+              'Commence par **🔊 Écouter** (ou la touche La♯ tout à gauche du piano) pour entendre le morceau.',
               'Les notes n’ont pas toutes la même forme (tête pleine, tête vide) : c’est leur **durée**. En mode attente on ne s’en occupe pas encore, on verra ça au chapitre Rythme.',
             ],
           },

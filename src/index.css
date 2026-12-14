@@ -873,3 +873,14 @@ html.pedal-nav [data-pedal]:not(:disabled)::after { content: '🦶'; font-size: 
 .live-judge { background: none; padding: 0 4px; min-width: 90px; gap: 6px; }
 .live-judge .judge { font-size: 0.85rem; font-weight: 800; animation-duration: .25s; }
 .live-judge .combo { color: var(--muted); font-size: 0.82rem; font-weight: 700; }
+
+/* ---- Télécommande au piano (aide-mémoire en bas d'écran) ---- */
+.piano-remote { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 40; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 14px; max-width: calc(100vw - 24px); padding: 7px 14px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); font-size: 0.82rem; color: var(--ink, inherit); }
+.piano-remote .remote-title { color: var(--muted); font-weight: 600; }
+.piano-remote .remote-item { white-space: nowrap; }
+.piano-remote kbd { display: inline-block; min-width: 2.1em; text-align: center; padding: 1px 5px; border-radius: 6px; border: 1px solid var(--border); background: var(--paper, #fff); font: 700 0.78rem/1.3 inherit; }
+.piano-remote .r-main kbd { background: var(--accent, #4f46e5); color: #fff; border-color: transparent; }
+.piano-remote .remote-warn { color: #b45309; font-weight: 600; }
+body { padding-bottom: 56px; }
+@media (max-width: 700px) { .piano-remote { bottom: 76px; border-radius: 14px; } }
+@media print { .piano-remote { display: none; } }

@@ -95,7 +95,7 @@ export function LessonRunner({ lesson, onDone, doneLabel }: { lesson: Lesson; on
             {step.text.map((t, k) => <Rich key={k} text={t} />)}
             <StepVisual step={step} />
             <div className="actions step-nav">
-              {phase.i > 0 && <button className="btn" onClick={() => setPhase({ t: 'step', i: phase.i - 1 })}>← Retour</button>}
+              {phase.i > 0 && <button data-back className="btn" onClick={() => setPhase({ t: 'step', i: phase.i - 1 })}>← Retour</button>}
               <button data-pedal className="btn primary big" onClick={() => setPhase(last ? { t: 'ex', i: 0 } : { t: 'step', i: phase.i + 1 })}>
                 {last ? 'À toi de jouer ! →' : 'Suivant →'}
               </button>
@@ -120,7 +120,7 @@ export function LessonRunner({ lesson, onDone, doneLabel }: { lesson: Lesson; on
                 <Stars n={starsFor(current)} />
                 <p><strong>{Math.round(current * 100)} %</strong> de réussite du premier coup</p>
                 <div className="actions">
-                  <button className="btn" onClick={() => { setResults((r) => { const n = [...r]; n.splice(i, 1); return n }); setAttempt((a) => a + 1) }}>Recommencer</button>
+                  <button data-back className="btn" onClick={() => { setResults((r) => { const n = [...r]; n.splice(i, 1); return n }); setAttempt((a) => a + 1) }}>Recommencer</button>
                   <button data-pedal className="btn primary" onClick={() => afterEx(i)} disabled={starsFor(current) < 1}>Continuer →</button>
                 </div>
                 {starsFor(current) < 1 && <p className="muted small">Il faut au moins 50 % pour continuer. Relis la consigne et réessaie, tu vas y arriver !</p>}
@@ -130,7 +130,7 @@ export function LessonRunner({ lesson, onDone, doneLabel }: { lesson: Lesson; on
             )}
             {ex.kind === 'piece' && current !== undefined && (
               <div className="actions end">
-                {starsFor(current) < 1 && <span className="muted small">Au moins 50 % de précision pour continuer — clique sur Rejouer.</span>}
+                {starsFor(current) < 1 && <span className="muted small">Au moins 50 % de précision pour continuer : rejoue (pédale ou touche Si tout à gauche).</span>}
                 <button data-pedal className="btn primary" onClick={() => afterEx(i)} disabled={starsFor(current) < 1}>Continuer →</button>
               </div>
             )}
@@ -150,7 +150,7 @@ export function LessonRunner({ lesson, onDone, doneLabel }: { lesson: Lesson; on
           </div>
           {lesson.tipId && tipById(lesson.tipId) && <TipCard tip={tipById(lesson.tipId)!} compact />}
           <div className="actions">
-            <button className="btn" onClick={() => { setResults([]); setPhase({ t: 'step', i: 0 }) }}>Refaire la leçon</button>
+            <button data-back className="btn" onClick={() => { setResults([]); setPhase({ t: 'step', i: 0 }) }}>Refaire la leçon</button>
             {onDone && <button data-pedal className="btn primary big" onClick={() => onDone(lessonAcc)}>{doneLabel ?? 'Continuer →'}</button>}
           </div>
         </section>

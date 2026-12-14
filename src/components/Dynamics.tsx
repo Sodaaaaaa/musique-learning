@@ -66,7 +66,7 @@ export function Dynamics({ levels, rounds, onFinish }: Props) {
       <div className="card">
         <p>🎚️ Cet exercice utilise la <strong>force de frappe de ton piano MIDI</strong> : la souris et le clavier d’ordinateur ne savent pas jouer doux ou fort.</p>
         <p className="muted">Branche ton piano pour le faire, ou passe-le pour l’instant.</p>
-        <button className="btn" onClick={() => onFinish(1)}>Passer cet exercice</button>
+        <button data-skip className="btn" onClick={() => onFinish(1)}>Passer cet exercice</button>
       </div>
     )
   }

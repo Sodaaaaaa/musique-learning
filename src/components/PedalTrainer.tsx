@@ -87,7 +87,7 @@ export function PedalTrainer({ rounds, onFinish }: Props) {
         <p className="muted">Sans piano, sur ordinateur, la touche <strong>Maj</strong> peut faire office de pédale.</p>
         <div className="actions">
           <button className="btn primary" onClick={() => setSkipIntro(true)}>Essayer avec la touche Maj</button>
-          <button className="btn" onClick={() => onFinish(1)}>Passer cet exercice</button>
+          <button data-skip className="btn" onClick={() => onFinish(1)}>Passer cet exercice</button>
         </div>
       </div>
     )

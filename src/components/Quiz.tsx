@@ -176,7 +176,7 @@ export function Quiz({ lessonIds, count = 6, onFinish }: { lessonIds: string[]; 
         {q.kind === 'melody' && (
           <div className="quiz-melody">
             <span className="melody-dots">{q.midis.map((_, k) => <span key={k} className={k < progress ? 'on' : ''} />)}</span>
-            {!verdict && !hint && <button className="link" onClick={() => setHint(true)}>Indice : la première note</button>}
+            {!verdict && !hint && <button data-listen className="link" onClick={() => setHint(true)}>Indice : la première note</button>}
             {hint && !verdict && <span className="small">Ça commence par <strong>{midiLabel(q.midis[0], settings.notation)}</strong>.</span>}
           </div>
         )}
@@ -185,7 +185,7 @@ export function Quiz({ lessonIds, count = 6, onFinish }: { lessonIds: string[]; 
         {verdict && (
           <div className={`quiz-verdict ${verdict.ok ? 'ok' : 'ko'}`}>
             <strong>{verdict.ok ? '✓' : '✗'} {verdict.msg}</strong>
-            {q.kind === 'melody' && <button className="btn small" onClick={() => { const t = audioNow(); q.midis.forEach((m, k) => playNote(m, 0.45, t + 0.05 + k * 0.5, 0.5)) }}>🔊 Écouter</button>}
+            {q.kind === 'melody' && <button data-listen className="btn small" onClick={() => { const t = audioNow(); q.midis.forEach((m, k) => playNote(m, 0.45, t + 0.05 + k * 0.5, 0.5)) }}>🔊 Écouter</button>}
             <button data-pedal className="btn primary" onClick={next}>{i + 1 >= quiz.length ? 'Voir le résultat' : 'Question suivante →'}</button>
           </div>
         )}

@@ -65,7 +65,7 @@ export function SettingsPage() {
           <input type="checkbox" checked={settings.screenPiano === 'always'} onChange={(e) => updateSettings({ screenPiano: e.target.checked ? 'always' : 'auto' })} />
           Toujours afficher le clavier à l’écran (sinon, avec un piano MIDI branché, il n’apparaît que pour t’aider)
         </label>
-        <p className="muted small">🦶 Avec ton piano, la <strong>pédale</strong> (ou la touche <kbd>Entrée</kbd>) appuie sur le bouton principal : Suivant, Jouer, Continuer…</p>
+        <p className="muted small">🎹 <strong>Télécommande au piano</strong> : les 4 touches tout à gauche du clavier. <kbd>La</kbd> ↩ Retour / Recommencer / Arrêter · <kbd>La♯</kbd> 🔊 Écouter · <kbd>Si</kbd> ✓ Suivant / Jouer / Continuer (comme la <strong>pédale</strong>) · <kbd>Do</kbd> ⏭ Passer. Un aide-mémoire s’affiche en bas de l’écran. Sur ordinateur : <kbd>Entrée</kbd> et <kbd>Échap</kbd>.</p>
       </section>
 
       <section className="card">

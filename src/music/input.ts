@@ -100,6 +100,19 @@ export function usePedal(): boolean {
   )
 }
 
+// ---------- Télécommande au piano ----------
+// La0, La#0, Si0, Do1 : les 4 premières touches à gauche d'un clavier 88 touches.
+export type PianoCommand = 'back' | 'listen' | 'main' | 'skip'
+export const COMMAND_KEYS: Record<number, PianoCommand> = { 21: 'back', 22: 'listen', 23: 'main', 24: 'skip' }
+const commandSubs = new Set<(c: PianoCommand) => void>()
+export function emitCommand(c: PianoCommand) {
+  commandSubs.forEach((s) => s(c))
+}
+export function onCommand(fn: (c: PianoCommand) => void): () => void {
+  commandSubs.add(fn)
+  return () => commandSubs.delete(fn)
+}
+
 // ---------- MIDI ----------
 /** iPhone / iPad (iPadOS se présente comme un Mac tactile). Tous leurs navigateurs utilisent
  *  le moteur d'Apple, qui ne gère pas le Web MIDI. */
@@ -117,6 +130,9 @@ const setMidiStatus = (s: MidiStatus) => {
   midiStatus = s
   midiListeners.forEach((l) => l())
 }
+
+// En développement : simuler un piano branché depuis la console (window.__setMidiStatus).
+if (import.meta.env.DEV && typeof window !== 'undefined') (window as unknown as Record<string, unknown>).__setMidiStatus = setMidiStatus
 
 export function useMidiStatus(): MidiStatus {
   return useSyncExternalStore(
@@ -143,6 +159,11 @@ export async function initMidi() {
       // Pédale de sustain (contrôleur 64)
       if (cmd === 0xb0 && midi === 64) {
         emitPedal(vel >= 64, 'midi')
+        return
+      }
+      // Les 4 touches tout à gauche du piano servent de télécommande (jamais utilisées dans les morceaux).
+      if ((cmd === 0x90 || cmd === 0x80) && COMMAND_KEYS[midi]) {
+        if (cmd === 0x90 && vel > 0) emitCommand(COMMAND_KEYS[midi])
         return
       }
       if (cmd === 0x90 && vel > 0) emitNote({ type: 'on', midi, velocity: vel / 127, source: 'midi' })

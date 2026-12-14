@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { initPianoNav } from './ui/pianoNav'
+import { PianoRemote } from './components/PianoRemote'
 import { initComputerKeyboard, initMidi, setMidiThroughApp, useMidiStatus, usePedal } from './music/input'
 import { loadPiano, unlockAudioOnGesture } from './music/audio'
 import { useStore } from './store'
@@ -104,6 +105,7 @@ export default function App() {
       <SessionEndModal />
       <BadgeToast />
       <Celebration />
+      <PianoRemote />
     </>
   )
 }

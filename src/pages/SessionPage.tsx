@@ -35,7 +35,7 @@ function PlanExercise({ item, onDone }: { item: Extract<PlanItem, { kind: 'exerc
             {ex.kind === 'reading' && ex.durationSec && details && <> · <strong>{details.correct}</strong> notes en {ex.durationSec} s</>}
           </p>
           <div className="actions">
-            <button className="btn" onClick={() => { setAcc(null); setAttempt((n) => n + 1) }}>Recommencer</button>
+            <button data-back className="btn" onClick={() => { setAcc(null); setAttempt((n) => n + 1) }}>Recommencer</button>
             <button data-pedal className="btn primary big" onClick={() => onDone(acc)}>Étape suivante →</button>
           </div>
         </div>
@@ -148,7 +148,7 @@ export function SessionPage() {
           {body}
           {!finished && plan.length > 0 && (
             <p className="small skip">
-              <button className="link" onClick={() => completePlanStep(null)}>Passer cette étape ⏭</button>
+              <button data-skip className="link" onClick={() => completePlanStep(null)}>Passer cette étape ⏭</button>
               {' · '}
               <button className="link" onClick={() => { if (confirm('Terminer la séance maintenant ?')) { endSession(); go('/') } }}>Terminer la séance</button>
             </p>
