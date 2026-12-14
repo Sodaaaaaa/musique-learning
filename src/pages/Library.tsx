@@ -17,6 +17,19 @@ function readFile(file: File): Promise<string> {
   })
 }
 
+const LEVEL_NAMES: Record<number, string> = {
+  1: 'premiers pas',
+  2: 'position de Do',
+  3: 'rythme',
+  4: 'toute l’octave',
+  5: 'deux mains, nouvelles positions',
+  6: 'rythmes avancés, gammes',
+  7: 'accompagnements, mineur',
+  8: 'répertoire classique',
+  9: 'intermédiaire',
+  10: 'avancé',
+}
+
 export function LibraryPage() {
   const s = useStore()
   const [err, setErr] = useState('')
@@ -39,17 +52,21 @@ export function LibraryPage() {
     <div className="page">
       <h1>Bibliothèque</h1>
       <h2>Morceaux du parcours</h2>
-      <div className="grid">
-        {PIECES.map((p) => (
-          <button key={p.id} className="card tile piece" onClick={() => go(`/morceau/${p.id}`)}>
-            <span className="level">Niveau {p.level}</span>
-            <h3>{p.title}</h3>
-            <p className="muted small">{p.composer}</p>
-            {p.description && <p className="small">{p.description}</p>}
-            <Stars n={s.pieces[p.id]?.stars ?? 0} />
-          </button>
-        ))}
-      </div>
+      {[...new Set(PIECES.map((p) => p.level))].sort((a, b) => a - b).map((lvl) => (
+        <section key={lvl}>
+          <h3 className="level-title">Niveau {lvl} <span className="muted small">· {LEVEL_NAMES[lvl] ?? ''}</span></h3>
+          <div className="grid">
+            {PIECES.filter((p) => p.level === lvl).map((p) => (
+              <button key={p.id} className="card tile piece" onClick={() => go(`/morceau/${p.id}`)}>
+                <h3>{p.title}</h3>
+                <p className="muted small">{p.composer}</p>
+                {p.description && <p className="small">{p.description}</p>}
+                <Stars n={s.pieces[p.id]?.stars ?? 0} />
+              </button>
+            ))}
+          </div>
+        </section>
+      ))}
 
       <h2>Mes partitions</h2>
       <p className="muted small">

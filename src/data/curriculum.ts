@@ -2,13 +2,17 @@
 // Chaque leçon = un objectif, quelques cartes courtes (une idée par carte), des exercices
 // avec une consigne, puis un « À retenir ». La durée indiquée inclut les exercices.
 import type { Letter } from '../music/notes'
+import { ADVANCED_UNITS } from './curriculum-advanced.ts'
 
 export type Exercise =
   | { kind: 'keys'; title: string; targets: Letter[]; rounds: number; howto?: string }
   | { kind: 'reading'; title: string; pool: string[]; rounds?: number; durationSec?: number; howto?: string }
-  | { kind: 'piece'; title: string; pieceId: string; mode: 'wait' | 'tempo'; hands: 'both' | 'right' | 'left'; tempoPct?: number; howto?: string }
+  /** `measures` : ne travailler qu'un passage [de, à] (mesures comptées à partir de 1). */
+  | { kind: 'piece'; title: string; pieceId: string; mode: 'wait' | 'tempo'; hands: 'both' | 'right' | 'left'; tempoPct?: number; measures?: [number, number]; howto?: string }
+  /** Déchiffrage : une partition inédite générée au niveau donné (voir music/sightreading.ts). */
+  | { kind: 'sight'; title: string; level: number; mode?: 'wait' | 'tempo'; howto?: string }
   /** Rythme seul : mesures tirées au hasard parmi `patterns` (« q q h », « h rq q »…), une touche au choix. */
-  | { kind: 'rhythm'; title: string; patterns: string[]; bars: number; tempo?: number; beats?: number; howto?: string }
+  | { kind: 'rhythm'; title: string; patterns: string[]; bars: number; tempo?: number; beats?: number; beatType?: number; howto?: string }
   /** Oreille : l'appli joue le Do de référence puis `length` notes de `pool`, l'élève les rejoue. */
   | { kind: 'ear'; title: string; pool: string[]; length: number; rounds: number; howto?: string }
   /** Nuances : jouer doux (p), moyen (mf) ou fort (f) avec la force de frappe du piano. */
@@ -37,6 +41,8 @@ export interface Lesson {
 }
 export interface Unit {
   id: string
+  /** Début d'une grande partie du parcours (titre affiché au-dessus du chapitre). */
+  part?: string
   title: string
   emoji: string
   lessons: Lesson[]
@@ -45,6 +51,7 @@ export interface Unit {
 export const CURRICULUM: Unit[] = [
   {
     id: 'u0',
+    part: 'Partie 1 · Les bases',
     title: 'Bien démarrer',
     emoji: '🪑',
     lessons: [
@@ -890,6 +897,8 @@ export const CURRICULUM: Unit[] = [
     ],
   },
 ]
+
+CURRICULUM.push(...ADVANCED_UNITS)
 
 export const ALL_LESSONS = CURRICULUM.flatMap((u) => u.lessons)
 export const lessonById = (id: string) => ALL_LESSONS.find((l) => l.id === id)

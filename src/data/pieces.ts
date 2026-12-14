@@ -1,5 +1,6 @@
 // Morceaux intégrés : mélodies traditionnelles ou du domaine public, arrangées pour débutants.
 import type { PieceDef } from '../music/musicxml'
+import { ADVANCED_PIECES } from './pieces-advanced.ts'
 
 export const PIECES: PieceDef[] = [
   {
@@ -216,5 +217,7 @@ export const PIECES: PieceDef[] = [
     lh: 'C3+E3+G3w:5,3,1 | C3+E3+G3h B2+F3+G3h:5,2,1 | C3+E3+G3h:5,3,1 B2+F3+G3h:5,2,1 | C3+E3+G3w:5,3,1',
   },
 ]
+
+PIECES.push(...ADVANCED_PIECES)
 
 export const pieceById = (id: string) => PIECES.find((p) => p.id === id)

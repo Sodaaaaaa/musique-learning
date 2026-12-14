@@ -7,6 +7,7 @@ import { Stars } from '../components/Stars'
 import { noteLabel, type Letter } from '../music/notes'
 import { ExerciseView } from '../components/ExerciseView'
 import type { Exercise } from '../data/curriculum'
+import { SIGHT_LEVELS, sightLevelFor } from '../music/sightreading'
 
 const EXTRA: Record<string, { title: string; ex: Exercise }> = {
   rythme: { title: 'Rythme à 4 temps', ex: { kind: 'rhythm', title: 'Rythme', patterns: ['q q q q', 'h h', 'q q h', 'h q q', 'q rq q rq', 'e e q h', 'q e e q q', 'w'], bars: 4, tempo: 70 } },
@@ -24,11 +25,13 @@ const RANGES: { id: string; label: string; notes: string[] }[] = [
 
 export function PracticePage({ sub }: { sub?: string }) {
   const s = useStore()
+  const sightMax = Math.max(1, sightLevelFor((id) => (s.lessons[id]?.stars ?? 0) >= 1))
+  const sightLevel = sub?.startsWith('dechiffrage-') ? Number(sub.slice(12)) : 0
   const [result, setResult] = useState<{ acc: number; correct: number; total: number } | null>(null)
   const [run, setRun] = useState(0)
 
   const finish = (acc: number, d?: { correct: number; total: number }) => {
-    recordExercise({ accuracy: acc, kind: sub && EXTRA[sub] ? EXTRA[sub].ex.kind : sub === 'touches' ? 'keys' : 'reading', challengeScore: sub === 'defi' ? d?.correct : undefined })
+    recordExercise({ accuracy: acc, kind: sightLevel ? 'sight' : sub && EXTRA[sub] ? EXTRA[sub].ex.kind : sub === 'touches' ? 'keys' : 'reading', challengeScore: sub === 'defi' ? d?.correct : undefined })
     setResult({ acc, correct: d?.correct ?? 0, total: d?.total ?? 0 })
   }
   const again = () => {
@@ -55,6 +58,21 @@ export function PracticePage({ sub }: { sub?: string }) {
     if (sub === 'adaptatif') return <NoteReading key={run} pool={pool} rounds={20} onFinish={finish} />
     if (sub === 'defi') return <NoteReading key={run} pool={pool} durationSec={60} onFinish={finish} />
     if (sub === 'touches') return <KeyFinder key={run} targets={['C', 'D', 'E', 'F', 'G', 'A', 'B'] as Letter[]} rounds={20} onFinish={(a) => finish(a)} />
+    if (sightLevel) return <ExerciseView key={run} ex={{ kind: 'sight', title: 'Déchiffrage', level: sightLevel }} onFinish={finish} />
+    if (sub === 'dechiffrage')
+      return (
+        <>
+          <p className="muted">Une partition nouvelle à chaque fois, jouée en mesure. Regarde-la quelques secondes avant de lancer : clé, armure, rythmes. Puis ne t’arrête pas, même si tu rates une note.</p>
+          <div className="grid">
+            {SIGHT_LEVELS.map((l) => (
+              <button key={l.level} className={`card tile ${l.level > sightMax ? 'locked' : ''}`} disabled={l.level > sightMax} onClick={() => go(`/entrainement/dechiffrage-${l.level}`)}>
+                <h3>{l.level > sightMax ? '🔒 ' : ''}Niveau {l.level} · {l.label}</h3>
+                <p className="muted small">{l.detail}</p>
+              </button>
+            ))}
+          </div>
+        </>
+      )
     if (sub && EXTRA[sub]) return <ExerciseView key={run} ex={EXTRA[sub].ex} onFinish={finish} />
     const range = RANGES.find((r) => r.id === sub)
     if (range) return <NoteReading key={run} pool={range.notes} rounds={20} onFinish={finish} />
@@ -62,7 +80,7 @@ export function PracticePage({ sub }: { sub?: string }) {
   }
 
   if (sub) {
-    const title = sub === 'adaptatif' ? 'Lecture adaptée à ton niveau' : sub === 'defi' ? 'Défi 60 secondes' : sub === 'touches' ? 'Trouver les touches' : EXTRA[sub]?.title ?? RANGES.find((r) => r.id === sub)?.label
+    const title = sightLevel ? `Déchiffrage · niveau ${sightLevel}` : sub === 'dechiffrage' ? 'Déchiffrage' : sub === 'adaptatif' ? 'Lecture adaptée à ton niveau' : sub === 'defi' ? 'Défi 60 secondes' : sub === 'touches' ? 'Trouver les touches' : EXTRA[sub]?.title ?? RANGES.find((r) => r.id === sub)?.label
     return (
       <div className="page">
         <p className="crumbs"><a href="#/entrainement">← Entraînement</a></p>
@@ -95,6 +113,10 @@ export function PracticePage({ sub }: { sub?: string }) {
         <button className="card tile" onClick={() => go('/entrainement/touches')}>
           <h2>🎹 Trouver les touches</h2>
           <p className="muted">Repérer les 7 notes sur le clavier, sans partition.</p>
+        </button>
+        <button className="card tile" onClick={() => go('/entrainement/dechiffrage')}>
+          <h2>👀 Déchiffrage</h2>
+          <p className="muted">Des partitions inédites, de plus en plus riches (10 niveaux). Pour apprendre à lire n’importe quel morceau.</p>
         </button>
         <button className="card tile" onClick={() => go('/entrainement/rythme')}>
           <h2>🥁 Rythme</h2>

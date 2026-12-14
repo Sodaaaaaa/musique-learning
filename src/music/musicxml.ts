@@ -2,9 +2,12 @@
 // les morceaux et exercices du parcours.
 //
 // Une main = des mesures séparées par "|", des notes séparées par des espaces.
-// Note : <hauteur>[+<hauteur>...]<durée>[.][:doigté[,doigté]]
+// Note : <hauteur>[+<hauteur>...]<durée>[.][~][:doigté[,doigté]]
 //   hauteur : C4, F#4, Bb3 ; "r" = silence
-//   durée   : w (ronde), h (blanche), q (noire), e (croche) ; "." = pointée
+//   durée   : w (ronde), h (blanche), q (noire), e (croche), s (double croche),
+//             t (croche de triolet, par groupes de 3) ; "." = pointée
+//   "~"     : liée à la note suivante de même hauteur (elle n'est pas rejouée)
+//   "!p", "!mf", "!f"… : nuance
 //   ex. "C4q:1 D4q:2 E4h:3 | C4+E4+G4w | rh"
 
 export interface PieceDef {
@@ -12,21 +15,29 @@ export interface PieceDef {
   title: string
   composer?: string
   level: number
-  tempo: number
-  beats?: number // temps par mesure (4 par défaut, à la noire)
+  tempo: number // à la noire
+  beats?: number // temps par mesure (4 par défaut)
+  beatType?: number // unité de temps : 4 (noire, défaut) ou 8 (croche, ex. 6/8)
+  key?: number // armure : nombre de dièses (>0) ou de bémols (<0)
+  pickup?: boolean // la 1re mesure est une anacrouse (incomplète)
   rh: string
   lh?: string
   description?: string
 }
 
-const DIV = 4 // divisions par noire
+const DIV = 12 // divisions par noire (divisible par 3 pour les triolets)
 const DUR: Record<string, [number, string]> = {
-  w: [16, 'whole'],
-  h: [8, 'half'],
-  q: [4, 'quarter'],
-  e: [2, 'eighth'],
+  w: [48, 'whole'],
+  h: [24, 'half'],
+  q: [12, 'quarter'],
+  e: [6, 'eighth'],
+  s: [3, '16th'],
+  t: [4, 'eighth'],
 }
-const TOKEN = /^((?:[A-G][#b]?\d)(?:\+[A-G][#b]?\d)*|r)([whqe])(\.?)(?::([\d,]+))?$/
+const TOKEN = /^((?:[A-G][#b]?\d)(?:\+[A-G][#b]?\d)*|r)([whqest])(\.?)(~?)(?::([\d,]+))?$/
+
+/** Durée d'une mesure complète, en divisions. */
+export const measureDivisions = (beats: number, beatType = 4) => (beats * 4 * DIV) / beatType
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;')
 
@@ -35,18 +46,41 @@ function pitchXml(p: string): string {
   const alter = m[2] === '#' ? '<alter>1</alter>' : m[2] === 'b' ? '<alter>-1</alter>' : ''
   return `<pitch><step>${m[1]}</step>${alter}<octave>${m[3]}</octave></pitch>`
 }
-function accidentalXml(p: string): string {
-  if (p.includes('#')) return '<accidental>sharp</accidental>'
-  if (/^[A-G]b/.test(p)) return '<accidental>flat</accidental>'
-  return ''
+
+const SHARPS = ['F', 'C', 'G', 'D', 'A', 'E', 'B']
+const FLATS = ['B', 'E', 'A', 'D', 'G', 'C', 'F']
+/** Altération de chaque lettre imposée par l'armure : 1, -1 ou 0. */
+function keyAlters(key: number): Record<string, number> {
+  const a: Record<string, number> = {}
+  if (key > 0) SHARPS.slice(0, key).forEach((l) => (a[l] = 1))
+  if (key < 0) FLATS.slice(0, -key).forEach((l) => (a[l] = -1))
+  return a
+}
+
+/** Accidents à afficher : selon l'armure et ce qui a déjà été joué dans la mesure. */
+function accidentalXml(p: string, state: Map<string, number>, key: Record<string, number>): string {
+  const m = /^([A-G])([#b]?)(\d)$/.exec(p)!
+  const alter = m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0
+  const slot = m[1] + m[3]
+  const current = state.has(slot) ? state.get(slot)! : (key[m[1]] ?? 0)
+  if (current === alter) return ''
+  state.set(slot, alter)
+  return `<accidental>${alter === 1 ? 'sharp' : alter === -1 ? 'flat' : 'natural'}</accidental>`
+}
+
+interface HandState {
+  ties: Set<string> // hauteurs liées depuis la note précédente
+  key: Record<string, number>
 }
 
 /** Convertit une mesure d'une main en XML ; renvoie aussi sa durée totale. */
-function measureXml(src: string, staff: number, voice: number, beats: number): { xml: string; duration: number } {
+function measureXml(src: string, staff: number, voice: number, full: number, hand: HandState): { xml: string; duration: number } {
   const tokens = src.trim().split(/\s+/).filter(Boolean)
   const noteCount = tokens.filter((t) => !t.startsWith('!')).length
+  const acc = new Map<string, number>()
   let xml = ''
   let duration = 0
+  let triplet = 0
   for (const tok of tokens) {
     // Nuance : « !p », « !mf », « !f »… s'affiche sous/au-dessus de la note suivante.
     if (tok.startsWith('!')) {
@@ -57,21 +91,39 @@ function measureXml(src: string, staff: number, voice: number, beats: number): {
     }
     const m = TOKEN.exec(tok)
     if (!m) throw new Error(`Note mal écrite : "${tok}"`)
-    const [, pitches, durKey, dot, fingers] = m
+    const [, pitches, durKey, dot, tie, fingers] = m
     const [base, type] = DUR[durKey]
     const d = dot ? base * 1.5 : base
     duration += d
     const dotXml = dot ? '<dot/>' : ''
+    let tuplet = ''
+    let tupletN = ''
+    if (durKey === 't') {
+      tuplet = '<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>'
+      tupletN = triplet === 0 ? '<tuplet type="start" bracket="no"/>' : triplet === 2 ? '<tuplet type="stop"/>' : ''
+      triplet = (triplet + 1) % 3
+    } else triplet = 0
     if (pitches === 'r') {
-      const whole = d === beats * DIV && noteCount === 1
-      xml += `<note><rest${whole ? ' measure="yes"' : ''}/><duration>${d}</duration><voice>${voice}</voice>${whole ? '' : `<type>${type}</type>${dotXml}`}<staff>${staff}</staff></note>`
+      const whole = d === full && noteCount === 1
+      hand.ties.clear()
+      xml += `<note><rest${whole ? ' measure="yes"' : ''}/><duration>${d}</duration><voice>${voice}</voice>${whole ? '' : `<type>${type}</type>${dotXml}`}${tuplet}<staff>${staff}</staff>${tupletN ? `<notations>${tupletN}</notations>` : ''}</note>`
       continue
     }
     const fingerList = fingers ? fingers.split(',') : []
+    const nextTies = new Set<string>()
     pitches.split('+').forEach((p, i) => {
-      const finger = fingerList[i] ? `<notations><technical><fingering>${fingerList[i]}</fingering></technical></notations>` : ''
-      xml += `<note>${i > 0 ? '<chord/>' : ''}${pitchXml(p)}<duration>${d}</duration><voice>${voice}</voice><type>${type}</type>${dotXml}${accidentalXml(p)}<staff>${staff}</staff>${finger}</note>`
+      const stop = hand.ties.has(p)
+      const start = !!tie
+      if (start) nextTies.add(p)
+      const tieXml = (stop ? '<tie type="stop"/>' : '') + (start ? '<tie type="start"/>' : '')
+      const tiedXml = (stop ? '<tied type="stop"/>' : '') + (start ? '<tied type="start"/>' : '')
+      const finger = fingerList[i] ? `<technical><fingering>${fingerList[i]}</fingering></technical>` : ''
+      const notations = tiedXml + finger + (i === 0 ? tupletN : '')
+      // Une note liée garde l'altération de la précédente : pas d'accident répété.
+      const accXml = stop ? '' : accidentalXml(p, acc, hand.key)
+      xml += `<note>${i > 0 ? '<chord/>' : ''}${pitchXml(p)}<duration>${d}</duration>${tieXml}<voice>${voice}</voice><type>${type}</type>${dotXml}${accXml}${tuplet}<staff>${staff}</staff>${notations ? `<notations>${notations}</notations>` : ''}</note>`
     })
+    hand.ties = nextTies
   }
   return { xml, duration }
 }
@@ -88,23 +140,29 @@ ${composer ? `<identification><creator type="composer">${esc(composer)}</creator
 
 export function pieceToMusicXml(p: PieceDef): string {
   const beats = p.beats ?? 4
+  const beatType = p.beatType ?? 4
+  const full = measureDivisions(beats, beatType)
   const rh = p.rh.split('|')
   const lh = p.lh ? p.lh.split('|') : null
   if (lh && lh.length !== rh.length) throw new Error(`${p.id} : nombre de mesures différent entre les mains`)
   const staves = lh ? 2 : 1
+  const key = keyAlters(p.key ?? 0)
+  const right: HandState = { ties: new Set(), key }
+  const left: HandState = { ties: new Set(), key }
   let measures = ''
   rh.forEach((src, i) => {
-    let xml = `<measure number="${i + 1}">`
+    const num = p.pickup ? i : i + 1
+    let xml = `<measure number="${num}"${p.pickup && i === 0 ? ' implicit="yes"' : ''}>`
     if (i === 0) {
-      xml += `<attributes><divisions>${DIV}</divisions><key><fifths>0</fifths></key><time><beats>${beats}</beats><beat-type>4</beat-type></time>`
+      xml += `<attributes><divisions>${DIV}</divisions><key><fifths>${p.key ?? 0}</fifths></key><time><beats>${beats}</beats><beat-type>${beatType}</beat-type></time>`
       xml += staves === 2 ? `<staves>2</staves><clef number="1"><sign>G</sign><line>2</line></clef><clef number="2"><sign>F</sign><line>4</line></clef>` : `<clef><sign>G</sign><line>2</line></clef>`
       xml += `</attributes><direction placement="above"><direction-type><words> </words></direction-type><sound tempo="${p.tempo}"/></direction>`
     }
-    const right = measureXml(src, 1, 1, beats)
-    xml += right.xml
+    const r = measureXml(src, 1, 1, full, right)
+    xml += r.xml
     if (lh) {
-      xml += `<backup><duration>${right.duration}</duration></backup>`
-      xml += measureXml(lh[i], 2, 5, beats).xml
+      xml += `<backup><duration>${r.duration}</duration></backup>`
+      xml += measureXml(lh[i], 2, 5, full, left).xml
     }
     if (i === rh.length - 1) xml += `<barline location="right"><bar-style>light-heavy</bar-style></barline>`
     measures += xml + '</measure>'
@@ -112,10 +170,22 @@ export function pieceToMusicXml(p: PieceDef): string {
   return wrap(p.title, p.composer, measures)
 }
 
+/** Durées (en divisions) de chaque mesure d'une main, pour vérifier les morceaux. */
+export function handDurations(src: string): number[] {
+  return src.split('|').map((m) =>
+    m.trim().split(/\s+/).filter((t) => t && !t.startsWith('!')).reduce((sum, t) => {
+      const x = TOKEN.exec(t)
+      if (!x) throw new Error(`Note mal écrite : "${t}"`)
+      const base = DUR[x[2]][0]
+      return sum + (x[3] ? base * 1.5 : base)
+    }, 0),
+  )
+}
+
 /** Une seule note (ronde) sur une portée, pour les exercices de lecture. */
 export function singleNoteXml(note: string, clef: 'G' | 'F'): string {
   const clefXml = clef === 'G' ? '<sign>G</sign><line>2</line>' : '<sign>F</sign><line>4</line>'
   const measure = `<measure number="1"><attributes><divisions>${DIV}</divisions><key><fifths>0</fifths></key><time print-object="no"><beats>4</beats><beat-type>4</beat-type></time><clef>${clefXml}</clef></attributes>
-<note>${pitchXml(note)}<duration>16</duration><voice>1</voice><type>whole</type>${accidentalXml(note)}</note></measure>`
+<note>${pitchXml(note)}<duration>48</duration><voice>1</voice><type>whole</type>${accidentalXml(note, new Map(), {})}</note></measure>`
   return wrap('', undefined, measure)
 }

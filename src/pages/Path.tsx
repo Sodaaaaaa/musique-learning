@@ -27,6 +27,7 @@ export function PathPage() {
         const unitMin = u.lessons.reduce((a, l) => a + l.minutes, 0)
         return (
           <section key={u.id} className="unit">
+            {u.part && <h2 className="part-title">{u.part}</h2>}
             <h2>
               <span className="emoji">{u.emoji}</span> {u.title} <span className="muted small">· {unitMin} min</span>
             </h2>

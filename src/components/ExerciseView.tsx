@@ -2,6 +2,7 @@
 import { useMemo } from 'react'
 import type { Exercise } from '../data/curriculum'
 import { pieceById } from '../data/pieces'
+import { genSight } from '../music/sightreading'
 import { pieceToMusicXml, type PieceDef } from '../music/musicxml'
 import { Dynamics } from './Dynamics'
 import { EarTraining } from './EarTraining'
@@ -10,7 +11,7 @@ import { NoteReading } from './NoteReading'
 import { ScorePlayer } from './ScorePlayer'
 
 /** Construit une partition de rythme : mesures tirées au hasard, toutes sur la même note (Si, ligne du milieu). */
-export function rhythmPiece(patterns: string[], bars: number, tempo = 70, beats = 4): PieceDef {
+export function rhythmPiece(patterns: string[], bars: number, tempo = 70, beats = 4, beatType = 4): PieceDef {
   const measures: string[] = []
   for (let i = 0; i < bars; i++) {
     const c = patterns.length > 1 ? patterns.filter((p) => p !== measures[i - 1]) : patterns
@@ -18,12 +19,13 @@ export function rhythmPiece(patterns: string[], bars: number, tempo = 70, beats 
   }
   // Dernière mesure : on finit sur une valeur longue si possible
   const rh = measures.map((m) => m.split(/\s+/).map((t) => (t.startsWith('r') ? t : `B4${t}`)).join(' ')).join(' | ')
-  return { id: 'rythme', title: 'Rythme', composer: 'Tape sur n’importe quelle touche', level: 1, tempo, beats, rh }
+  return { id: 'rythme', title: 'Rythme', composer: 'Tape sur n’importe quelle touche', level: 1, tempo, beats, beatType, rh }
 }
 
 export function ExerciseView({ ex, onFinish }: { ex: Exercise; onFinish: (acc: number, details?: { correct: number; total: number }) => void }) {
   // Pour le rythme : une nouvelle suite à chaque essai (le composant parent change de clé).
-  const rhythmXml = useMemo(() => (ex.kind === 'rhythm' ? pieceToMusicXml(rhythmPiece(ex.patterns, ex.bars, ex.tempo, ex.beats)) : ''), [ex])
+  const sightPiece = useMemo(() => (ex.kind === 'sight' ? genSight(ex.level) : null), [ex])
+  const rhythmXml = useMemo(() => (ex.kind === 'rhythm' ? pieceToMusicXml(rhythmPiece(ex.patterns, ex.bars, ex.tempo, ex.beats, ex.beatType)) : ''), [ex])
   if (ex.kind === 'keys') return <KeyFinder targets={ex.targets} rounds={ex.rounds} onFinish={(a) => onFinish(a)} />
   if (ex.kind === 'reading') return <NoteReading pool={ex.pool} rounds={ex.durationSec ? undefined : (ex.rounds ?? 12)} durationSec={ex.durationSec} onFinish={onFinish} />
   if (ex.kind === 'ear') return <EarTraining pool={ex.pool} length={ex.length} rounds={ex.rounds} onFinish={(a) => onFinish(a)} />
@@ -31,6 +33,11 @@ export function ExerciseView({ ex, onFinish }: { ex: Exercise; onFinish: (acc: n
   if (ex.kind === 'rhythm') {
     return <ScorePlayer xml={rhythmXml} tempo={ex.tempo ?? 70} initialMode="tempo" initialHands="right" lockMode rhythmOnly onFinish={(r) => onFinish(r.accuracy)} />
   }
+  if (ex.kind === 'sight' && sightPiece) {
+    const hands = sightPiece.lh ? (sightPiece.rh.includes('r') && !/[A-G]/.test(sightPiece.rh) ? 'left' : 'both') : 'right'
+    return <ScorePlayer xml={pieceToMusicXml(sightPiece)} tempo={sightPiece.tempo} initialMode={ex.mode ?? 'tempo'} initialHands={hands} lockMode onFinish={(r) => onFinish(r.accuracy)} />
+  }
+  if (ex.kind !== 'piece') return null
   const piece = pieceById(ex.pieceId)!
   return (
     <ScorePlayer
@@ -39,6 +46,7 @@ export function ExerciseView({ ex, onFinish }: { ex: Exercise; onFinish: (acc: n
       initialMode={ex.mode}
       initialHands={ex.hands}
       initialTempoPct={ex.tempoPct ?? 100}
+      section={ex.measures}
       lockMode
       onFinish={(r) => onFinish(r.accuracy)}
     />

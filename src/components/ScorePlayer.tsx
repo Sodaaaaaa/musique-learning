@@ -45,6 +45,8 @@ interface Props {
   lockMode?: boolean
   /** Exercice de rythme : n'importe quelle touche compte, seul le moment de l'appui est jugé. */
   rhythmOnly?: boolean
+  /** Ne jouer qu'un passage : mesures [de, à], comptées à partir de 1. */
+  section?: [number, number]
   onFinish?: (r: PlayResult) => void
 }
 
@@ -61,7 +63,7 @@ function colorEl(el: SVGGElement | null, color: string) {
   })
 }
 
-export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = 'both', initialTempoPct = 100, lockMode, rhythmOnly, onFinish }: Props) {
+export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = 'both', initialTempoPct = 100, lockMode, rhythmOnly, section, onFinish }: Props) {
   const { settings } = useStore()
   const scoreRef = useRef<HTMLDivElement>(null)
   const osmdRef = useRef<OpenSheetMusicDisplay | null>(null)
@@ -321,8 +323,9 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
 
   const computeRange = (): [number, number] => {
     const steps = stepsRef.current
-    const { loopOn, loopFrom, loopTo } = cfg.current
-    if (!loopOn) return [0, steps.length - 1]
+    const { loopOn } = cfg.current
+    if (!loopOn && !section) return [0, steps.length - 1]
+    const [loopFrom, loopTo] = loopOn ? [cfg.current.loopFrom, cfg.current.loopTo] : section!
     let a = steps.findIndex((s) => s.measure >= loopFrom - 1)
     let b = steps.length - 1
     while (b > 0 && steps[b].measure > loopTo - 1) b--
@@ -506,6 +509,12 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
     r.t0 = now + countIn * r.beatSec
     r.nextClick = now
     r.clickCount = 0
+    // Anacrouse : le temps fort tombe au début de la 1re mesure complète.
+    const first = osmdRef.current?.Sheet.SourceMeasures[0]
+    if (first && stepsRef.current[r.start].measure === 0) {
+      const p = Math.round(first.Duration.RealValue * (first.ActiveTimeSignature?.Denominator || 4))
+      if (p > 0 && p < r.beats) r.clickCount = r.beats - p
+    }
     r.autoIdx = r.start
     r.missIdx = r.start
     moveCursorTo(r.start)
