@@ -71,6 +71,7 @@ export const CURRICULUM: Unit[] = [
               'Assieds-toi **face au milieu du clavier** : le Do central (marqué d’un point bleu sur le clavier ci-dessous) est à peu près devant ton nombril.',
               'Assieds-toi sur la **moitié avant du siège**, les **pieds à plat** au sol. Le dos est droit mais pas raide.',
             ],
+            keys: ['C4'],
           },
           {
             title: 'La bonne hauteur',
@@ -94,16 +95,8 @@ export const CURRICULUM: Unit[] = [
             ],
           },
         ],
-        exercises: [
-          {
-            kind: 'piece',
-            title: 'Cinq doigts, cinq touches',
-            pieceId: 'cinq-doigts',
-            mode: 'wait',
-            hands: 'right',
-            howto: 'Pose le **pouce (1) sur le Do central**, puis un doigt par touche jusqu’au petit doigt (5). Lis le **nom écrit sous chaque note** et le **chiffre du doigt** au-dessus. Si tu bloques, le clavier s’affiche à l’écran pour te montrer la touche. Lentement, main arrondie.',
-          },
-        ],
+        // Leçon d'installation : pas encore de touches à trouver (le Do vient juste après).
+        exercises: [],
         recap: ['Assis au centre, avant-bras à l’horizontale.', 'Main arrondie, on joue avec le bout des doigts.', 'Pouce = 1 … petit doigt = 5.'],
         tipId: 'shoulders',
       },
@@ -282,7 +275,7 @@ export const CURRICULUM: Unit[] = [
       {
         id: 'l-fa-sol-lecture',
         title: 'Fa et Sol sur la portée',
-        minutes: 5,
+        minutes: 7,
         goal: 'Lire de Do à Sol et placer tes 5 doigts.',
         steps: [
           {
@@ -298,7 +291,17 @@ export const CURRICULUM: Unit[] = [
             keys: ['C4', 'D4', 'E4', 'F4', 'G4'],
           },
         ],
-        exercises: [{ kind: 'reading', title: 'Lire de Do à Sol', pool: ['C4', 'D4', 'E4', 'F4', 'G4'], rounds: 15, howto: 'Repère-toi depuis une note connue : « Mi est sur la 1re ligne, celle-ci est juste au-dessus… donc Fa ».' }],
+        exercises: [
+          { kind: 'reading', title: 'Lire de Do à Sol', pool: ['C4', 'D4', 'E4', 'F4', 'G4'], rounds: 15, howto: 'Repère-toi depuis une note connue : « Mi est sur la 1re ligne, celle-ci est juste au-dessus… donc Fa ».' },
+          {
+            kind: 'piece',
+            title: 'Cinq doigts, cinq touches',
+            pieceId: 'cinq-doigts',
+            mode: 'wait',
+            hands: 'right',
+            howto: 'Tu sais lire de Do à Sol : pose le **pouce (1) sur le Do central**, puis un doigt par touche jusqu’au petit doigt (5). Lis les notes et le **chiffre du doigt** au-dessus (les noms sont écrits dessous si tu hésites). Lentement, main arrondie.',
+          },
+        ],
         recap: ['On monte : ligne, espace, ligne…', 'Fa = 1er espace, Sol = 2e ligne.'],
         tipId: 'pinky',
       },

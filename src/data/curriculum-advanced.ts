@@ -53,6 +53,35 @@ export const ADVANCED_UNITS: Unit[] = [
         tipId: 'small-chunks',
       },
       {
+        id: 'l-dechiffrer',
+        title: 'Déchiffrer une partition inconnue',
+        minutes: 7,
+        goal: 'Jouer une partition jamais vue sans t’arrêter.',
+        steps: [
+          {
+            title: 'Le déchiffrage',
+            text: [
+              'Déchiffrer, c’est jouer une partition **à la première lecture**. C’est ce qui te permettra d’apprendre seul n’importe quel morceau.',
+              'Le secret : **ne jamais s’arrêter**. Une fausse note passe ; un arrêt casse la musique.',
+            ],
+          },
+          {
+            title: 'Avant de jouer : la check-list',
+            text: [
+              '**Clé** (sol ou fa) · **armure** (dièses, bémols) · **chiffrage** (4/4, 3/4…) · **première note** et position de la main · **rythmes** difficiles.',
+              'Pendant que tu joues, tes yeux regardent **un peu en avance**, jamais tes mains.',
+            ],
+          },
+        ],
+        exercises: [
+          { kind: 'sight', title: 'Déchiffrage niveau 1', level: 1, howto: SIGHT_HOWTO },
+          { kind: 'sight', title: 'Déchiffrage niveau 2', level: 2, howto: SIGHT_HOWTO },
+          { kind: 'sight', title: 'Déchiffrage niveau 3', level: 3, howto: SIGHT_HOWTO },
+        ],
+        recap: ['Avant : clé, armure, chiffrage, position, rythmes.', 'Pendant : les yeux en avance, on ne s’arrête pas.'],
+        tipId: 'eyes',
+      },
+      {
         id: 'l-position-sol',
         title: 'La position de Sol',
         minutes: 8,
@@ -60,7 +89,10 @@ export const ADVANCED_UNITS: Unit[] = [
         steps: [
           {
             title: 'Main droite',
-            text: ['Pouce sur le **Sol** au-dessus du Do central : Sol, La, Si, Do, Ré. Sur la portée, le Sol est sur la 2e ligne et le Ré sur la 4e.'],
+            text: [
+              'Pouce sur le **Sol** au-dessus du Do central : Sol, La, Si, Do, Ré. Sur la portée, le Sol est sur la 2e ligne et le Ré sur la 4e.',
+              'Tu verras un petit **♯** juste après la clé : c’est l’**armure**, on l’explique dans la leçon suivante. Ici, la mélodie n’a pas de Fa : tu peux l’ignorer.',
+            ],
             keys: ['G4', 'A4', 'B4', 'C5', 'D5'],
           },
           {
@@ -155,35 +187,6 @@ export const ADVANCED_UNITS: Unit[] = [
         recap: ['Transposer = mêmes écarts, autre départ. Les mêmes doigts aident beaucoup.'],
         tipId: 'listen-first',
       },
-      {
-        id: 'l-dechiffrer',
-        title: 'Déchiffrer une partition inconnue',
-        minutes: 7,
-        goal: 'Jouer une partition jamais vue sans t’arrêter.',
-        steps: [
-          {
-            title: 'Le déchiffrage',
-            text: [
-              'Déchiffrer, c’est jouer une partition **à la première lecture**. C’est ce qui te permettra d’apprendre seul n’importe quel morceau.',
-              'Le secret : **ne jamais s’arrêter**. Une fausse note passe ; un arrêt casse la musique.',
-            ],
-          },
-          {
-            title: 'Avant de jouer : la check-list',
-            text: [
-              '**Clé** (sol ou fa) · **armure** (dièses, bémols) · **chiffrage** (4/4, 3/4…) · **première note** et position de la main · **rythmes** difficiles.',
-              'Pendant que tu joues, tes yeux regardent **un peu en avance**, jamais tes mains.',
-            ],
-          },
-        ],
-        exercises: [
-          { kind: 'sight', title: 'Déchiffrage niveau 1', level: 1, howto: SIGHT_HOWTO },
-          { kind: 'sight', title: 'Déchiffrage niveau 2', level: 2, howto: SIGHT_HOWTO },
-          { kind: 'sight', title: 'Déchiffrage niveau 3', level: 3, howto: SIGHT_HOWTO },
-        ],
-        recap: ['Avant : clé, armure, chiffrage, position, rythmes.', 'Pendant : les yeux en avance, on ne s’arrête pas.'],
-        tipId: 'eyes',
-      },
     ],
   },
   // =====================================================================
@@ -218,6 +221,45 @@ export const ADVANCED_UNITS: Unit[] = [
         tipId: 'count-aloud',
       },
       {
+        id: 'l-deux-temps',
+        title: 'La mesure à 2 temps',
+        minutes: 5,
+        goal: 'Jouer une marche à 2/4.',
+        steps: [
+          {
+            title: '2/4 : gauche, droite',
+            text: ['Le chiffrage **2/4** = 2 temps par mesure. C’est la mesure des **marches** : « UN-deux, UN-deux », comme des pas.'],
+          },
+        ],
+        exercises: [
+          { kind: 'rhythm', title: 'Rythmes à 2 temps', patterns: ['q q', 'h', 'e e q', 'q e e', 'e e e e', 'q rq'], bars: 4, tempo: 80, beats: 2, howto: 'Marche sur place si tu veux : un pas par temps.' },
+          { kind: 'piece', title: 'Petite marche', pieceId: 'marche', mode: 'tempo', hands: 'both', tempoPct: 80, howto: 'Bien régulier, comme un soldat. La gauche fait « boum-tchac ».' },
+        ],
+        recap: ['2/4 = 2 temps par mesure (marche).'],
+        tipId: 'wrist',
+      },
+      {
+        id: 'l-doubles-croches',
+        title: 'Les doubles croches',
+        minutes: 6,
+        goal: 'Jouer quatre notes égales dans un temps.',
+        steps: [
+          {
+            title: 'Quatre dans un',
+            text: [
+              'Une **double croche** (deux barres) = ¼ de temps. Quatre doubles croches = une noire. On compte « **1**-i-et-a, **2**-i-et-a » ou on dit « **ti-ki-ti-ki** ».',
+              'Pour les jouer vite et égales : doigts **près des touches**, petits mouvements, et surtout **commencer lentement**.',
+            ],
+          },
+        ],
+        exercises: [
+          { kind: 'rhythm', title: 'Doubles croches', patterns: ['s s s s q h', 'q s s s s h', 'e s s q q q', 's s s s s s s s h', 'q q s s s s q'], bars: 4, tempo: 56, howto: '« Ti-ki-ti-ki » sur un temps, bien égal.' },
+          { kind: 'piece', title: 'Le galop', pieceId: 'galop', mode: 'tempo', hands: 'both', tempoPct: 70, howto: 'Doigts ronds et légers. Coche « Tempo progressif » et reviens-y plusieurs jours.' },
+        ],
+        recap: ['Double croche = ¼ de temps (« ti-ki-ti-ki »).', 'Vitesse = lenteur + régularité, plusieurs jours.'],
+        tipId: 'slow',
+      },
+      {
         id: 'l-anacrouse',
         title: 'L’anacrouse',
         minutes: 6,
@@ -241,24 +283,6 @@ export const ADVANCED_UNITS: Unit[] = [
         ],
         recap: ['Anacrouse = notes avant le 1er temps.', 'Croche pointée + double = long-court.'],
         tipId: 'listen-first',
-      },
-      {
-        id: 'l-deux-temps',
-        title: 'La mesure à 2 temps',
-        minutes: 5,
-        goal: 'Jouer une marche à 2/4.',
-        steps: [
-          {
-            title: '2/4 : gauche, droite',
-            text: ['Le chiffrage **2/4** = 2 temps par mesure. C’est la mesure des **marches** : « UN-deux, UN-deux », comme des pas.'],
-          },
-        ],
-        exercises: [
-          { kind: 'rhythm', title: 'Rythmes à 2 temps', patterns: ['q q', 'h', 'e e q', 'q e e', 'e e e e', 'q rq'], bars: 4, tempo: 80, beats: 2, howto: 'Marche sur place si tu veux : un pas par temps.' },
-          { kind: 'piece', title: 'Petite marche', pieceId: 'marche', mode: 'tempo', hands: 'both', tempoPct: 80, howto: 'Bien régulier, comme un soldat. La gauche fait « boum-tchac ».' },
-        ],
-        recap: ['2/4 = 2 temps par mesure (marche).'],
-        tipId: 'wrist',
       },
       {
         id: 'l-six-huit',
@@ -899,105 +923,34 @@ export const ADVANCED_UNITS: Unit[] = [
     ],
   },
   // =====================================================================
-  {
-    id: 'u-doubles',
-    title: 'Doubles croches et vitesse',
-    emoji: '⚡',
-    lessons: [
-      {
-        id: 'l-doubles-croches',
-        title: 'Les doubles croches',
-        minutes: 7,
-        goal: 'Jouer quatre notes égales dans un temps.',
-        steps: [
-          {
-            title: 'Quatre dans un',
-            text: [
-              'Une **double croche** (deux barres) = ¼ de temps. Quatre doubles croches = une noire. On compte « **1**-i-et-a, **2**-i-et-a » ou on dit « **ti-ki-ti-ki** ».',
-              'Pour les jouer vite et égales : doigts **près des touches**, petits mouvements, et surtout **commencer lentement**.',
-            ],
-          },
-        ],
-        exercises: [
-          { kind: 'rhythm', title: 'Doubles croches', patterns: ['s s s s q h', 'q s s s s h', 'e s s q q q', 's s s s s s s s h', 'q q s s s s q'], bars: 4, tempo: 56, howto: '« Ti-ki-ti-ki » sur un temps, bien égal.' },
-          { kind: 'piece', title: 'Le galop', pieceId: 'galop', mode: 'tempo', hands: 'both', tempoPct: 70, howto: 'Doigts ronds et légers. Coche « Tempo progressif » et reviens-y plusieurs jours.' },
-          { kind: 'sight', title: 'Déchiffrage', level: 6, howto: SIGHT_HOWTO },
-        ],
-        recap: ['Double croche = ¼ de temps (« ti-ki-ti-ki »).', 'Vitesse = lenteur + régularité, plusieurs jours.'],
-        tipId: 'slow',
-      },
-      {
-        id: 'l-notes-aigues',
-        title: 'Les notes aiguës',
-        minutes: 6,
-        goal: 'Lire au-dessus de la portée en clé de sol.',
-        steps: [
-          {
-            title: 'Au-dessus de la portée',
-            text: [
-              'Après le Fa (5e ligne) : **Sol** (au-dessus de la portée), **La** (1re petite ligne), **Si**, **Do** (2e petite ligne).',
-              'Repère : le **Do aigu sur deux petites lignes**, deux octaves au-dessus du Do central.',
-            ],
-            notes: ['G5', 'A5', 'C6'],
-          },
-        ],
-        exercises: [
-          { kind: 'reading', title: 'Lire les notes aiguës', pool: ['D5', 'E5', 'F5', 'G5', 'A5', 'B5', 'C6'], rounds: 16, howto: 'Compte les petites lignes : La = 1, Do = 2.' },
-        ],
-        recap: ['La aigu = 1 petite ligne, Do aigu = 2 petites lignes.'],
-        tipId: 'eyes',
-      },
-      {
-        id: 'l-fur-elise-1',
-        title: 'Lettre à Élise (1) : la main droite',
-        minutes: 9,
-        goal: 'Apprendre le célèbre thème à la main droite.',
-        steps: [
-          {
-            title: 'Le morceau le plus connu du piano',
-            text: [
-              'Beethoven l’a écrit vers 1810. Le thème est en **la mineur**, à **3/8** (3 croches par mesure), et démarre par une anacrouse en doubles croches.',
-              'Le **Mi-Ré♯** qui oscille se joue avec **5-4**, très souple. Puis les deux mains se passent le relais : c’est ce qui rend le morceau si fluide.',
-            ],
-            keys: ['E5', 'D#5', 'B4', 'D5', 'C5'],
-          },
-        ],
-        exercises: [
-          { kind: 'piece', title: 'Mesures 1 à 4, main droite', pieceId: 'fur-elise', mode: 'wait', hands: 'right', measures: [1, 4], howto: 'Mi-Ré♯-Mi-Ré♯-Mi, puis Si-Ré-Do et le La.' },
-          { kind: 'piece', title: 'Thème entier, main droite', pieceId: 'fur-elise', mode: 'wait', hands: 'right', howto: 'Après chaque note longue, la main se replace en douceur.' },
-        ],
-        recap: ['3/8, la mineur, anacrouse Mi-Ré♯.'],
-        tipId: 'relax-hand',
-      },
-      {
-        id: 'l-fur-elise-2',
-        title: 'Lettre à Élise (2) : les deux mains',
-        minutes: 9,
-        goal: 'Jouer le thème à deux mains, en mesure.',
-        steps: [
-          {
-            title: 'Le relais entre les mains',
-            text: [
-              'La gauche joue **La-Mi-La** (ou Mi-Mi-Sol♯) **pendant que la droite se tait**, puis la droite reprend. Les doubles croches doivent couler d’une main à l’autre sans trou.',
-            ],
-          },
-        ],
-        exercises: [
-          { kind: 'piece', title: 'Main gauche seule', pieceId: 'fur-elise', mode: 'wait', hands: 'left', howto: 'La gauche : 5-2-1 sur La-Mi-La.' },
-          { kind: 'piece', title: 'Deux mains (attente)', pieceId: 'fur-elise', mode: 'wait', hands: 'both', howto: 'Écoute le relais : on doit entendre une seule ligne continue.' },
-          { kind: 'piece', title: 'Deux mains (tempo)', pieceId: 'fur-elise', mode: 'tempo', hands: 'both', tempoPct: 70, howto: 'Le métronome clique sur chaque croche. Doux et fluide.' },
-        ],
-        recap: ['Les mains se passent les doubles croches comme une seule ligne.'],
-        tipId: 'breathe',
-      },
-    ],
-  },
   // =====================================================================
   {
     id: 'u-classique',
     title: 'Le répertoire classique',
     emoji: '🎻',
     lessons: [
+      {
+        id: 'l-canon',
+        title: 'Le Canon de Pachelbel',
+        minutes: 8,
+        goal: 'Jouer en Ré majeur sur une basse obstinée.',
+        steps: [
+          {
+            title: 'Ré majeur : deux dièses',
+            text: [
+              'Deux ♯ à l’armure (**Fa♯ et Do♯**) = **Ré majeur**.',
+              'La gauche joue une **basse obstinée** : 8 notes qui se répètent tout le morceau (Ré-La-Si-Fa♯-Sol-Ré-Sol-La). La droite descend par-dessus.',
+            ],
+            keys: ['D3', 'A2', 'B2', 'F#2', 'G2', 'D2', 'G2', 'A2'],
+          },
+        ],
+        exercises: [
+          { kind: 'piece', title: 'La basse seule', pieceId: 'canon', mode: 'tempo', hands: 'left', tempoPct: 80, howto: 'Apprends-la par cœur : elle revient sans cesse.' },
+          { kind: 'piece', title: 'Deux mains', pieceId: 'canon', mode: 'tempo', hands: 'both', tempoPct: 80, howto: 'Joue legato, très chantant. Change la pédale sur chaque note de la basse (suis les pics de la ligne).' },
+        ],
+        recap: ['2 dièses (Fa♯, Do♯) = Ré majeur.', 'Basse obstinée = motif qui se répète.'],
+        tipId: 'symmetric',
+      },
       {
         id: 'l-menuet-1',
         title: 'Menuet en Sol (1) : mains séparées',
@@ -1062,28 +1015,6 @@ export const ADVANCED_UNITS: Unit[] = [
         tipId: 'mistakes',
       },
       {
-        id: 'l-canon',
-        title: 'Le Canon de Pachelbel',
-        minutes: 8,
-        goal: 'Jouer en Ré majeur sur une basse obstinée.',
-        steps: [
-          {
-            title: 'Ré majeur : deux dièses',
-            text: [
-              'Deux ♯ à l’armure (**Fa♯ et Do♯**) = **Ré majeur**.',
-              'La gauche joue une **basse obstinée** : 8 notes qui se répètent tout le morceau (Ré-La-Si-Fa♯-Sol-Ré-Sol-La). La droite descend par-dessus.',
-            ],
-            keys: ['D3', 'A2', 'B2', 'F#2', 'G2', 'D2', 'G2', 'A2'],
-          },
-        ],
-        exercises: [
-          { kind: 'piece', title: 'La basse seule', pieceId: 'canon', mode: 'tempo', hands: 'left', tempoPct: 80, howto: 'Apprends-la par cœur : elle revient sans cesse.' },
-          { kind: 'piece', title: 'Deux mains', pieceId: 'canon', mode: 'tempo', hands: 'both', tempoPct: 80, howto: 'Joue legato, très chantant. Change la pédale sur chaque note de la basse (suis les pics de la ligne).' },
-        ],
-        recap: ['2 dièses (Fa♯, Do♯) = Ré majeur.', 'Basse obstinée = motif qui se répète.'],
-        tipId: 'symmetric',
-      },
-      {
         id: 'l-mozart',
         title: 'Mozart : la sonate K. 545',
         minutes: 10,
@@ -1104,6 +1035,77 @@ export const ADVANCED_UNITS: Unit[] = [
         ],
         recap: ['Style classique : clarté, Alberti douce, mélodie nette.'],
         tipId: 'fingertips',
+      },
+    ],
+  },
+  {
+    id: 'u-doubles',
+    title: 'Notes aiguës et Lettre à Élise',
+    emoji: '⚡',
+    lessons: [
+      {
+        id: 'l-notes-aigues',
+        title: 'Les notes aiguës',
+        minutes: 6,
+        goal: 'Lire au-dessus de la portée en clé de sol.',
+        steps: [
+          {
+            title: 'Au-dessus de la portée',
+            text: [
+              'Après le Fa (5e ligne) : **Sol** (au-dessus de la portée), **La** (1re petite ligne), **Si**, **Do** (2e petite ligne).',
+              'Repère : le **Do aigu sur deux petites lignes**, deux octaves au-dessus du Do central.',
+            ],
+            notes: ['G5', 'A5', 'C6'],
+          },
+        ],
+        exercises: [
+          { kind: 'reading', title: 'Lire les notes aiguës', pool: ['D5', 'E5', 'F5', 'G5', 'A5', 'B5', 'C6'], rounds: 16, howto: 'Compte les petites lignes : La = 1, Do = 2.' },
+        ],
+        recap: ['La aigu = 1 petite ligne, Do aigu = 2 petites lignes.'],
+        tipId: 'eyes',
+      },
+      {
+        id: 'l-fur-elise-1',
+        title: 'Lettre à Élise (1) : la main droite',
+        minutes: 9,
+        goal: 'Apprendre le célèbre thème à la main droite.',
+        steps: [
+          {
+            title: 'Le morceau le plus connu du piano',
+            text: [
+              'Beethoven l’a écrit vers 1810. Le thème est en **la mineur**, à **3/8** (3 croches par mesure), et démarre par une anacrouse en doubles croches.',
+              'Le **Mi-Ré♯** qui oscille se joue avec **5-4**, très souple. Puis les deux mains se passent le relais : c’est ce qui rend le morceau si fluide.',
+            ],
+            keys: ['E5', 'D#5', 'B4', 'D5', 'C5'],
+          },
+        ],
+        exercises: [
+          { kind: 'piece', title: 'Mesures 1 à 4, main droite', pieceId: 'fur-elise', mode: 'wait', hands: 'right', measures: [1, 4], howto: 'Mi-Ré♯-Mi-Ré♯-Mi, puis Si-Ré-Do et le La.' },
+          { kind: 'piece', title: 'Thème entier, main droite', pieceId: 'fur-elise', mode: 'wait', hands: 'right', howto: 'Après chaque note longue, la main se replace en douceur.' },
+        ],
+        recap: ['3/8, la mineur, anacrouse Mi-Ré♯.'],
+        tipId: 'relax-hand',
+      },
+      {
+        id: 'l-fur-elise-2',
+        title: 'Lettre à Élise (2) : les deux mains',
+        minutes: 9,
+        goal: 'Jouer le thème à deux mains, en mesure.',
+        steps: [
+          {
+            title: 'Le relais entre les mains',
+            text: [
+              'La gauche joue **La-Mi-La** (ou Mi-Mi-Sol♯) **pendant que la droite se tait**, puis la droite reprend. Les doubles croches doivent couler d’une main à l’autre sans trou.',
+            ],
+          },
+        ],
+        exercises: [
+          { kind: 'piece', title: 'Main gauche seule', pieceId: 'fur-elise', mode: 'wait', hands: 'left', howto: 'La gauche : 5-2-1 sur La-Mi-La.' },
+          { kind: 'piece', title: 'Deux mains (attente)', pieceId: 'fur-elise', mode: 'wait', hands: 'both', howto: 'Écoute le relais : on doit entendre une seule ligne continue.' },
+          { kind: 'piece', title: 'Deux mains (tempo)', pieceId: 'fur-elise', mode: 'tempo', hands: 'both', tempoPct: 70, howto: 'Le métronome clique sur chaque croche. Doux et fluide.' },
+        ],
+        recap: ['Les mains se passent les doubles croches comme une seule ligne.'],
+        tipId: 'breathe',
       },
     ],
   },

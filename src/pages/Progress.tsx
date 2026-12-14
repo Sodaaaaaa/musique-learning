@@ -7,6 +7,9 @@ import { PracticeCalendar, SkillRadar } from '../components/ProgressViz'
 
 const WEEK = 7 * 24 * 3600_000
 
+/** Nombre de leçons réussies avant d'afficher le profil de musicien. */
+const PROFILE_UNLOCK = 12
+
 export function ProgressPage() {
   const s = useStore()
   const goal = s.settings.weeklyGoal
@@ -39,8 +42,23 @@ export function ProgressPage() {
 
       <section className="card">
         <h2>Mon profil de musicien</h2>
-        <p className="small muted">Ce qui progresse et ce qui demande un peu plus d’attention. Tout grandit avec les leçons, les exercices et tes morceaux.</p>
-        <SkillRadar s={s} />
+        {(() => {
+          // Trop tôt, les pourcentages ne veulent rien dire (59 % en lecture après une journée…) :
+          // le profil se dévoile une fois qu'on a assez joué pour qu'il soit parlant.
+          const done = Object.values(s.lessons).filter((l) => l.stars >= 1).length
+          return done < PROFILE_UNLOCK ? (
+            <div className="profile-locked">
+              <p>🔒 Ton profil se dévoilera après <strong>{PROFILE_UNLOCK} leçons</strong> : il faut un peu de recul pour qu’il veuille dire quelque chose.</p>
+              <div className="bar"><span style={{ width: `${(done / PROFILE_UNLOCK) * 100}%` }} /></div>
+              <p className="small muted">{done} / {PROFILE_UNLOCK} leçons · encore {PROFILE_UNLOCK - done}</p>
+            </div>
+          ) : (
+            <>
+              <p className="small muted">Ce qui progresse et ce qui demande un peu plus d’attention. Tout grandit avec les leçons, les exercices et tes morceaux.</p>
+              <SkillRadar s={s} />
+            </>
+          )
+        })()}
       </section>
 
       <Repertoire />

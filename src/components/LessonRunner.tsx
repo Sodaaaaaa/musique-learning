@@ -67,7 +67,8 @@ export function LessonRunner({ lesson, onDone, doneLabel, review }: { lesson: Le
   const nSteps = lesson.steps.length
   const nEx = exercises.length
   const done = results.filter((x): x is number => x !== undefined)
-  const lessonAcc = done.length ? Math.min(...done) : 0
+  // Leçon sans exercice (installation) : lue jusqu'au bout = réussie.
+  const lessonAcc = nEx === 0 ? 1 : done.length ? Math.min(...done) : 0
 
   const finishEx = (i: number) => (acc: number, d?: ExerciseDetails) => {
     setNotes((n) => Object.assign([...n], { [i]: d?.note }))
@@ -129,6 +130,11 @@ export function LessonRunner({ lesson, onDone, doneLabel, review }: { lesson: Le
         const last = phase.i === nSteps - 1
         const next = () => {
           if (!last) return setPhase({ t: 'step', i: phase.i + 1 })
+          if (nEx === 0) {
+            if (review) recordLessonReview(lesson.id, 1)
+            else recordLesson(lesson.id, 1)
+            return setPhase({ t: 'done' })
+          }
           if (reteach !== null) {
             const i = reteach
             setReteach(null)
@@ -146,7 +152,7 @@ export function LessonRunner({ lesson, onDone, doneLabel, review }: { lesson: Le
             <div className="actions step-nav">
               {phase.i > 0 && <button data-back className="btn" onClick={() => setPhase({ t: 'step', i: phase.i - 1 })}>← Retour</button>}
               <button data-pedal className="btn primary big" onClick={next}>
-                {!last ? 'Suivant →' : reteach !== null ? 'Je réessaie →' : 'À toi de jouer ! →'}
+                {!last ? 'Suivant →' : nEx === 0 ? 'Terminer la leçon ✓' : reteach !== null ? 'Je réessaie →' : 'À toi de jouer ! →'}
               </button>
             </div>
           </section>
