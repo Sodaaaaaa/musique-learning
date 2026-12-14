@@ -7,6 +7,7 @@ import { ALL_LESSONS } from './data/curriculum'
 import type { Notation } from './music/notes'
 import type { PlanItem } from './session/plan'
 import { BADGES, todayKey } from './data/badges'
+import { applyRun, type Hands, type PieceMastery, type PieceRun } from './data/mastery'
 
 export interface SessionRecord {
   start: number
@@ -66,6 +67,10 @@ export interface State {
   /** Autocollants obtenus : id -> date. */
   badges?: Record<string, number>
   stats?: { notesCorrect: number; bestChallenge: number; exercisesByKind: Record<string, number> }
+  /** Suivi détaillé de chaque morceau (paliers, tempo, mesures difficiles, historique, révisions). */
+  mastery?: Record<string, PieceMastery>
+  /** « Morceaux du moment » : ceux que l'élève travaille en ce moment (épinglés). */
+  currentPieces?: string[]
 }
 
 const KEY = 'musique-learning:v1'
@@ -266,6 +271,26 @@ export function recordExercise(opts: { pieceId?: string; accuracy: number; kind?
       p.best = Math.max(p.best, opts.accuracy)
       p.stars = Math.max(p.stars, starsFor(opts.accuracy))
     }
+  })
+}
+
+/** Un passage sur la partition d'un morceau (appelé par le lecteur de partition). */
+export function recordPieceRun(pieceId: string, run: PieceRun, errByMeasure: Record<number, number>, target: Hands, measures: number) {
+  mutate((s) => {
+    s.mastery = { ...s.mastery, [pieceId]: applyRun(s.mastery?.[pieceId], run, errByMeasure, target, measures) }
+  })
+}
+/** Résultat pédale, connu un peu après la fin du passage. */
+export function recordPieceRunPedal(pieceId: string, t: number, ratio: number) {
+  mutate((s) => {
+    const r = s.mastery?.[pieceId]?.history.find((h) => h.t === t)
+    if (r) r.pedal = ratio
+  })
+}
+export function togglePiecePin(pieceId: string) {
+  mutate((s) => {
+    const cur = s.currentPieces ?? []
+    s.currentPieces = cur.includes(pieceId) ? cur.filter((x) => x !== pieceId) : [...cur, pieceId].slice(-3)
   })
 }
 

@@ -3,6 +3,38 @@
 import type { PieceDef } from '../music/musicxml'
 
 export const ADVANCED_PIECES: PieceDef[] = [
+  // ---------- Lire sur papier ----------
+  {
+    id: 'lecture-papier-1',
+    title: 'Promenade sur deux lignes',
+    composer: 'Étude',
+    level: 4,
+    tempo: 84,
+    description: 'Seize mesures en position de Do, pour apprendre à lire sans curseur et à changer de ligne.',
+    rh: 'C4q:1 E4q:3 G4h:5 | F4q:4 E4q D4q:2 C4q | D4q E4q F4q D4q | E4h C4h | E4q:3 F4q G4q E4q | F4q:4 E4q D4h:2 | C4q:1 D4q E4q F4q | G4w:5 | G4q:5 F4q E4q D4q | E4q F4q G4h | F4q E4q D4q C4q | D4w:2 | C4q:1 E4q:3 D4q F4q:4 | E4q G4q:5 F4q D4q:2 | E4q D4q C4q D4q | C4w:1',
+    lh: 'C3w:5 | G3h:1 C3h:5 | G3w:1 | C3w:5 | C3w | G3w:1 | C3w:5 | G3w:1 | E3w:3 | C3w:5 | F3w:2 | G3w:1 | C3w:5 | C3h E3h:3 | G3w:1 | C3w:5',
+  },
+  {
+    id: 'lune-reprise',
+    title: 'Au clair de la lune (avec reprise)',
+    composer: 'Traditionnel',
+    level: 4,
+    tempo: 80,
+    description: 'Quatre mesures écrites, huit jouées : la barre de reprise.',
+    rh: 'C4q:1 C4q C4q D4q:2 | E4h:3 D4h:2 | C4q:1 E4q:3 D4q:2 D4q | C4w:1',
+    repeats: [[1, 4]],
+  },
+  {
+    id: 'frere-jacques-reprises',
+    title: 'Frère Jacques (en reprises)',
+    composer: 'Traditionnel',
+    level: 4,
+    tempo: 90,
+    description: 'Chaque mesure se joue deux fois : on suit les barres de reprise.',
+    rh: 'C4q:1 D4q:2 E4q:3 C4q:1 | E4q:3 F4q:4 G4h:5 | G4e:4 A4e:5 G4e:4 F4e:3 E4q:2 C4q:1 | C4q:4 G3q:1 C4h:4',
+    lh: 'C3w:5 | C3w | C3w | C3h:5 G3h:1',
+    repeats: [[1, 1], [2, 2], [3, 3], [4, 4]],
+  },
   // ---------- Nouvelles positions ----------
   {
     id: 'ode-sol',

@@ -8,6 +8,7 @@ import { TipCard } from '../components/TipCard'
 import { tipOfTheDay } from '../data/tips'
 import { planItemTitle } from '../session/plan'
 import { dayStreak, practicedToday } from '../data/badges'
+import { CurrentPieceCard } from '../components/Repertoire'
 
 const DAYS = ['L', 'M', 'M', 'J', 'V', 'S', 'D']
 
@@ -121,6 +122,8 @@ export function Dashboard() {
             <span className="go">→</span>
           </section>
         )}
+
+        <CurrentPieceCard />
 
         <section className="card span2">
           <h2>Conseil du jour</h2>

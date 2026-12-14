@@ -8,9 +8,9 @@ export type Exercise =
   | { kind: 'keys'; title: string; targets: Letter[]; rounds: number; howto?: string }
   | { kind: 'reading'; title: string; pool: string[]; rounds?: number; durationSec?: number; howto?: string }
   /** `measures` : ne travailler qu'un passage [de, à] (mesures comptées à partir de 1). */
-  | { kind: 'piece'; title: string; pieceId: string; mode: 'wait' | 'tempo'; hands: 'both' | 'right' | 'left'; tempoPct?: number; measures?: [number, number]; howto?: string }
+  | { kind: 'piece'; title: string; pieceId: string; mode: 'wait' | 'tempo'; hands: 'both' | 'right' | 'left'; tempoPct?: number; measures?: [number, number]; printed?: boolean; howto?: string }
   /** Déchiffrage : une partition inédite générée au niveau donné (voir music/sightreading.ts). */
-  | { kind: 'sight'; title: string; level: number; mode?: 'wait' | 'tempo'; howto?: string }
+  | { kind: 'sight'; title: string; level: number; mode?: 'wait' | 'tempo'; printed?: boolean; howto?: string }
   /** Rythme seul : mesures tirées au hasard parmi `patterns` (« q q h », « h rq q »…), une touche au choix. */
   | { kind: 'rhythm'; title: string; patterns: string[]; bars: number; tempo?: number; beats?: number; beatType?: number; howto?: string }
   /** Oreille : l'appli joue le Do de référence puis `length` notes de `pool`, l'élève les rejoue. */

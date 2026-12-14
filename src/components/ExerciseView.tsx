@@ -37,7 +37,7 @@ export function ExerciseView({ ex, onFinish }: { ex: Exercise; onFinish: (acc: n
   }
   if (ex.kind === 'sight' && sightPiece) {
     const hands = sightPiece.lh ? (sightPiece.rh.includes('r') && !/[A-G]/.test(sightPiece.rh) ? 'left' : 'both') : 'right'
-    return <ScorePlayer xml={pieceToMusicXml(sightPiece)} tempo={sightPiece.tempo} initialMode={ex.mode ?? 'tempo'} initialHands={hands} lockMode onFinish={(r) => onFinish(r.accuracy)} />
+    return <ScorePlayer xml={pieceToMusicXml(sightPiece)} tempo={sightPiece.tempo} initialMode={ex.mode ?? 'tempo'} initialHands={hands} lockMode printed={ex.printed} onFinish={(r) => onFinish(r.accuracy)} />
   }
   if (ex.kind !== 'piece') return null
   const piece = pieceById(ex.pieceId)!
@@ -49,6 +49,8 @@ export function ExerciseView({ ex, onFinish }: { ex: Exercise; onFinish: (acc: n
       initialHands={ex.hands}
       initialTempoPct={ex.tempoPct ?? 100}
       section={ex.measures}
+      pieceId={ex.pieceId}
+      printed={ex.printed}
       lockMode
       onFinish={(r) => onFinish(r.accuracy)}
     />

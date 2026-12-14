@@ -6,6 +6,7 @@ import { pieceById } from '../data/pieces'
 import { pickTip, type TipCategory } from '../data/tips'
 import type { Letter } from '../music/notes'
 import { sightLevelFor } from '../music/sightreading'
+import { LEVELS, isDue, masteryLevel, nextStep, targetHands } from '../data/mastery'
 import type { State } from '../store'
 
 export type PlanItem =
@@ -21,7 +22,7 @@ const keysMinutes = (rounds: number) => Math.max(1, Math.round((rounds * 6) / 60
 export function pieceMinutes(pieceId: string): number {
   const p = pieceById(pieceId)
   if (!p) return 2
-  const measures = p.rh.split('|').length
+  const measures = p.rh.split('|').length + (p.repeats ?? []).reduce((n, [x, y]) => n + y - x + 1, 0)
   const sec = (measures * (p.beats ?? 4) * 60) / p.tempo
   // écoute + 2 essais, en mode attente un peu plus lent
   return Math.max(2, Math.round(((sec * 3.2 + 20) / 60) * 2) / 2)
@@ -47,9 +48,11 @@ interface Knowledge {
   beats3: boolean
   ear: Set<string>
   earLength: number
+  /** Morceaux déjà présents dans la séance. */
+  skip: Set<string>
 }
 function knowledgeOf(lessonIds: string[]): Knowledge {
-  const k: Knowledge = { letters: new Set(), notes: new Set(), pieces: [], rhythms: new Map(), sight: sightLevelFor((id) => lessonIds.includes(id)), beats3: false, ear: new Set(), earLength: 1 }
+  const k: Knowledge = { letters: new Set(), notes: new Set(), pieces: [], rhythms: new Map(), sight: sightLevelFor((id) => lessonIds.includes(id)), beats3: false, ear: new Set(), earLength: 1, skip: new Set() }
   for (const id of lessonIds) {
     const l = lessonById(id)
     if (!l) continue
@@ -103,7 +106,61 @@ const genKeys: ExGen = (k, _s, budget) => {
   return { kind: 'exercise', ex, minutes: keysMinutes(rounds), why: 'Pour trouver les notes sur le clavier sans réfléchir.' }
 }
 
+/** Exercice taillé d'après la fiche de maîtrise du morceau (son étape suivante). */
+export function masteryExercise(s: State, pieceId: string, budget = 99): ExerciseItem | null {
+  const p = pieceById(pieceId)
+  if (!p) return null
+  const m = s.mastery?.[pieceId]
+  const n = nextStep(m, targetHands(p))
+  const full = pieceMinutes(pieceId)
+  const minutes = n.section ? Math.max(1.5, Math.round(full * 0.5 * 2) / 2) : full
+  if (minutes > budget + 0.5) return null
+  const lvl = masteryLevel(m)
+  const ex: Exercise = {
+    kind: 'piece',
+    title: `${p.title} — ${n.label.charAt(0).toLowerCase()}${n.label.slice(1)}`,
+    pieceId,
+    mode: n.mode,
+    hands: n.hands,
+    tempoPct: n.mode === 'tempo' ? n.tempoPct : undefined,
+    measures: n.section,
+    printed: n.printed,
+    howto: n.printed
+      ? 'Pas de curseur ni d’aide : yeux une mesure en avance, compte avec le métronome et ne t’arrête jamais.'
+      : n.section
+        ? `On cible le passage qui coince (mesures ${n.section[0]} à ${n.section[1]}). Lentement et juste, plusieurs fois.`
+        : 'Joue-le une ou deux fois. Ta fiche de maîtrise se met à jour toute seule.',
+  }
+  return { kind: 'exercise', ex, minutes, why: `Ton morceau du moment (palier ${lvl}/6 · ${LEVELS[lvl].name}).` }
+}
+
+/** Révision espacée : un morceau acquis revient au bon moment, joué à son meilleur niveau. */
+function reviewExercise(s: State, k: Knowledge, budget: number): ExerciseItem | null {
+  const due = Object.entries(s.mastery ?? {})
+    .filter(([id, m]) => isDue(m) && pieceById(id) && !k.skip.has(id) && pieceMinutes(id) <= budget + 0.5)
+    .sort((a, b) => a[1].review!.due - b[1].review!.due)
+  if (!due.length) return null
+  const [id, m] = due[0]
+  const p = pieceById(id)!
+  const lvl = masteryLevel(m)
+  const h = m.target ?? targetHands(p)
+  const tempoPct = lvl >= 5 ? 100 : (m.bestTempo[h] ?? 70)
+  const ex: Exercise = {
+    kind: 'piece',
+    title: `${p.title} (révision)`,
+    pieceId: id,
+    mode: lvl >= 4 ? 'tempo' : 'wait',
+    hands: h,
+    tempoPct: lvl >= 4 ? tempoPct : undefined,
+    printed: lvl >= 6 || undefined,
+    howto: 'Un morceau que tu sais jouer : vérifie qu’il est toujours là. Réussi (85 % ou plus), il reviendra dans plus longtemps.',
+  }
+  return { kind: 'exercise', ex, minutes: pieceMinutes(id), why: 'Révision espacée : on rejoue un morceau juste avant de l’oublier.' }
+}
+
 const genPiece: ExGen = (k, s, budget, seed) => {
+  const review = reviewExercise(s, k, budget)
+  if (review) return review
   if (!k.pieces.length) return null
   // On privilégie les morceaux les moins bien réussis.
   const ranked = [...k.pieces].sort((a, b) => (s.pieces[a.pieceId]?.stars ?? 0) - (s.pieces[b.pieceId]?.stars ?? 0) || ((seed + a.pieceId.length) % 3) - 1)
@@ -245,6 +302,7 @@ export function buildPlan(s: State, minutes: number, seed = s.sessions.length): 
     const k = knowledgeOf(known)
     const skip = allowLessonPieces ? new Set<string>() : inLessonPieces()
     k.pieces = k.pieces.filter((p) => !counts[`piece:${p.pieceId}`] && !skip.has(p.pieceId))
+    k.skip = new Set([...skip, ...Object.keys(counts).filter((c) => c.startsWith('piece:')).map((c) => c.slice(6))])
     const budget = remaining - endTip
     for (let tries = 0; tries < gens.length; tries++) {
       const cand = gens[(g + tries) % gens.length](k, s, Math.max(1.5, budget), seed + plan.length)
@@ -267,6 +325,18 @@ export function buildPlan(s: State, minutes: number, seed = s.sessions.length): 
   // Toujours au moins une leçon et un exercice après elle.
   addLesson()
   addExercise(false)
+
+  // Le morceau du moment : celui que l'élève a épinglé, sinon le dernier travaillé et pas encore maîtrisé.
+  const current = currentPiece(s, seed)
+  if (current && minutes >= 10 && !counts[`piece:${current}`] && !inLessonPieces().has(current)) {
+    const item = masteryExercise(s, current, remaining - endTip - 1)
+    if (item) {
+      plan.push(item)
+      counts[`piece:${current}`] = 1
+      remaining -= item.minutes
+      lastType = 'piece'
+    }
+  }
   let guard = 0
   while (guard++ < 30 && remaining - endTip >= 1) {
     if (!pauseDone && remaining <= minutes / 2) {
@@ -300,6 +370,16 @@ export function buildPlan(s: State, minutes: number, seed = s.sessions.length): 
   // 6. Fin : étirements / détente
   if (minutes >= 10) tip(['detente'], 'Pour finir', 2)
   return plan
+}
+
+/** Morceau à faire avancer dans les séances : épinglé, ou à défaut le dernier travaillé (non maîtrisé, joué il y a moins de 10 jours). */
+export function currentPiece(s: State, seed = 0): string | undefined {
+  const pinned = (s.currentPieces ?? []).filter((id) => pieceById(id))
+  if (pinned.length) return pinned[seed % pinned.length]
+  const recent = Object.entries(s.mastery ?? {})
+    .filter(([id, m]) => pieceById(id) && masteryLevel(m) < 6 && Date.now() - m.lastPlayed < 10 * 86400_000 && !m.history.every((r) => r.section))
+    .sort((a, b) => b[1].lastPlayed - a[1].lastPlayed)
+  return recent[0]?.[0]
 }
 
 export function planItemTitle(it: PlanItem): string {

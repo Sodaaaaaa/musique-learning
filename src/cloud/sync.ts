@@ -1,6 +1,7 @@
 // Synchro de la progression : une ligne par utilisateur dans la table « progress » (JSON).
 // À la connexion et au retour sur l'onglet : on récupère la version distante, on fusionne, on renvoie.
 // Ensuite chaque modification locale est envoyée (regroupées toutes les 3 s).
+import { mergeMastery } from '../data/mastery'
 import { useSyncExternalStore } from 'react'
 import { getState, hasLocalScore, loadImportedScore, onLocalChange, replaceState, type State } from '../store'
 import { listRemoteScores, uploadScore } from './scores'
@@ -43,6 +44,8 @@ export function mergeStates(a: State, b: State): State {
     const p = noteStats[n]
     noteStats[n] = !p || x.seen > p.seen ? x : p
   }
+  const mastery = { ...a.mastery }
+  for (const [id, x] of Object.entries(b.mastery ?? {})) mastery[id] = mastery[id] ? mergeMastery(mastery[id], x) : x
   const deleted = [...new Set([...(a.deletedScores ?? []), ...(b.deletedScores ?? [])])]
   const imported = new Map<string, State['imported'][number]>()
   for (const s of [...a.imported, ...b.imported]) if (!deleted.includes(s.id)) imported.set(s.id, s)
@@ -54,6 +57,7 @@ export function mergeStates(a: State, b: State): State {
     lessons,
     pieces,
     noteStats,
+    mastery,
     imported: [...imported.values()].sort((x, y) => x.addedAt - y.addedAt),
     deletedScores: deleted,
     practiceDays: [...new Set([...(a.practiceDays ?? []), ...(b.practiceDays ?? [])])].sort().slice(-400),

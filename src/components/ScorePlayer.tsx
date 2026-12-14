@@ -7,7 +7,7 @@ import { isPedalDown, onPedal, pedalDetected, usePedal, type PedalEvent } from '
 import { useNoteInput } from '../music/input'
 import { extractPedalMarks } from '../music/musicxml'
 import { midiLabel } from '../music/notes'
-import { recordNote, starsFor, useStore } from '../store'
+import { recordNote, recordPieceRun, recordPieceRunPedal, starsFor, useStore } from '../store'
 import { Piano, type KeyMark } from './Piano'
 import { Stars } from './Stars'
 
@@ -18,6 +18,18 @@ export interface PlayResult {
   correct: number
   wrong: number
   missed: number
+  mode: PlayMode
+  /** Mains réellement jouées (« both » sur un morceau à une main = cette main). */
+  hands: Hands
+  tempoPct: number
+  /** Joué sur partition « imprimée » (sans curseur, sans aide). */
+  printed: boolean
+  /** Mesures jouées si ce n'était qu'un passage. */
+  section?: [number, number]
+  /** Fautes par mesure (comptée à partir de 1). */
+  errByMeasure: Record<number, number>
+  timingMs: number | null
+  sec: number
 }
 
 interface StepNote {
@@ -49,6 +61,10 @@ interface Props {
   rhythmOnly?: boolean
   /** Ne jouer qu'un passage : mesures [de, à], comptées à partir de 1. */
   section?: [number, number]
+  /** Identifiant du morceau : chaque passage est alors enregistré dans son suivi de maîtrise. */
+  pieceId?: string
+  /** Démarrer en mode « partition imprimée » : pas de curseur, pas de défilement, pas d'aide, en tempo. */
+  printed?: boolean
   onFinish?: (r: PlayResult) => void
 }
 
@@ -65,7 +81,7 @@ function colorEl(el: SVGGElement | null, color: string) {
   })
 }
 
-export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = 'both', initialTempoPct = 100, lockMode, rhythmOnly, section, onFinish }: Props) {
+export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = 'both', initialTempoPct = 100, lockMode, rhythmOnly, section, pieceId, printed: initialPrinted = false, onFinish }: Props) {
   const { settings } = useStore()
   const scoreRef = useRef<HTMLDivElement>(null)
   const osmdRef = useRef<OpenSheetMusicDisplay | null>(null)
@@ -74,7 +90,8 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
 
   const [status, setStatus] = useState<Status>('loading')
   const [error, setError] = useState('')
-  const [mode, setMode] = useState<PlayMode>(initialMode)
+  const [printed, setPrinted] = useState(initialPrinted && !rhythmOnly)
+  const [mode, setMode] = useState<PlayMode>(initialPrinted ? 'tempo' : initialMode)
   const [hands, setHands] = useState<Hands>(initialHands)
   const [tempoPct, setTempoPct] = useState(initialTempoPct)
   const [metronome, setMetronome] = useState(true)
@@ -132,9 +149,16 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
     pedalInit: false,
     enterT: new Map<number, number>(),
     validT: new Map<number, number>(),
+    startedAt: 0,
   })
-  const cfg = useRef({ mode, hands, tempoPct, metronome, autoOther, loopOn, loopFrom, loopTo, baseTempo })
-  cfg.current = { mode, hands, tempoPct, metronome, autoOther, loopOn, loopFrom, loopTo, baseTempo }
+  const cfg = useRef({ mode, hands, tempoPct, metronome, autoOther, loopOn, loopFrom, loopTo, baseTempo, printed })
+  cfg.current = { mode, hands, tempoPct, metronome, autoOther, loopOn, loopFrom, loopTo, baseTempo, printed }
+  // Partition imprimée : les couleurs juste/faux ne sont montrées qu'à la fin.
+  const deferred = useRef<[SVGGElement | null, string][]>([])
+  const paint = (el: SVGGElement | null, color: string) => {
+    if (cfg.current.printed && run.current.status !== 'done') deferred.current.push([el, color])
+    else colorEl(el, color)
+  }
 
   const setRunStatus = (s: Status) => {
     run.current.status = s
@@ -307,6 +331,15 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
     return () => window.removeEventListener('resize', onResize)
   }, [render]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Partition imprimée : tempo obligatoire, curseur caché, on remonte en haut de la page.
+  useEffect(() => {
+    if (printed) setMode('tempo')
+    const c = osmdRef.current?.cursor
+    if (!c || run.current.status === 'loading') return
+    if (printed) c.hide()
+    else c.show()
+  }, [printed])
+
   useEffect(() => () => stop(), []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------- Curseur ----------
@@ -318,6 +351,7 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
       for (let k = 0; k < i; k++) c.next()
     }
     cursorIdx.current = i
+    if (cfg.current.printed) return c.hide()
     c.show()
     const ce = c.cursorElement as HTMLElement | undefined
     const box = scoreRef.current
@@ -351,7 +385,7 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
   }
 
   const updateHints = () => {
-    if (!showHintsRef.current || rhythmOnly) {
+    if (!showHintsRef.current || rhythmOnly || cfg.current.printed) {
       setFingerMarks({})
       return setMarks({})
     }
@@ -371,6 +405,7 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
   const addErr = (measure: number) => run.current.errByMeasure.set(measure, (run.current.errByMeasure.get(measure) ?? 0) + 1)
 
   const flashBad = (midi: number) => {
+    if (cfg.current.printed) return
     setMarks((m) => ({ ...m, [midi]: 'bad' }))
     window.setTimeout(() => updateHints(), 350)
   }
@@ -400,6 +435,9 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
     r.pedalInit = isPedalDown()
     r.enterT = new Map()
     r.validT = new Map()
+    r.startedAt = performance.now()
+    deferred.current = []
+    if (cfg.current.printed) scoreRef.current?.scrollTo({ top: 0 })
     setPedalFb(null)
     const [a, b] = computeRange()
     const osmd = osmdRef.current!
@@ -428,13 +466,52 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
       return
     }
     const denom = cfg.current.mode === 'wait' ? r.correct + r.wrong : r.total + r.wrong
-    const res: PlayResult = { accuracy: denom ? r.correct / denom : 0, correct: r.correct, wrong: r.wrong, missed: r.missed }
+    const steps = stepsRef.current
+    const hasLeft = steps.some((s) => s.notes.some((n) => n.staffIdx === 1))
+    const hasRight = steps.some((s) => s.notes.some((n) => n.staffIdx === 0))
+    const target: Hands = hasLeft && hasRight ? 'both' : hasLeft ? 'left' : 'right'
+    const playedHands: Hands = cfg.current.hands === 'both' ? target : cfg.current.hands
+    const errs: Record<number, number> = {}
+    r.errByMeasure.forEach((n, m) => (errs[m + 1] = n))
+    const sec = (performance.now() - r.startedAt) / 1000
+    const timing = r.deltas.length >= 4 ? Math.round((r.deltas.reduce((a, b) => a + b, 0) / r.deltas.length) * 1000) : null
+    const lastM = steps[steps.length - 1]?.measure ?? 0
+    const whole = r.start === 0 && r.end === steps.length - 1
+    const sec_: [number, number] | undefined = whole ? undefined : [steps[r.start].measure + 1, steps[r.end].measure + 1]
+    const res: PlayResult = {
+      accuracy: denom ? r.correct / denom : 0,
+      correct: r.correct,
+      wrong: r.wrong,
+      missed: r.missed,
+      mode: cfg.current.mode,
+      hands: playedHands,
+      tempoPct: cfg.current.tempoPct,
+      printed: cfg.current.printed,
+      section: sec_,
+      errByMeasure: errs,
+      timingMs: timing,
+      sec,
+    }
     setResult(res)
     setRunStatus('done')
+    // Partition imprimée : on dévoile maintenant ce qui était juste ou faux.
+    for (const [el, c] of deferred.current) colorEl(el, c)
+    deferred.current = []
+    const runT = Date.now()
+    // Un passage trop court (abandon après quelques notes) n'est pas compté dans le suivi.
+    if (pieceId && !rhythmOnly && r.correct + r.wrong + r.missed >= 4) {
+      recordPieceRun(
+        pieceId,
+        { t: runT, acc: +res.accuracy.toFixed(3), mode: res.mode, hands: res.hands, tempoPct: res.tempoPct, printed: res.printed || undefined, section: res.section, sec: Math.round(sec), timingMs: timing ?? undefined },
+        errs,
+        target,
+        lastM + 1,
+      )
+    }
     if (res.accuracy >= 0.8) successSound()
     // Retour détaillé : mesures où ça coince, régularité, tempo progressif
     const weak = [...r.errByMeasure.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([m]) => m + 1)
-    const timingMs = r.deltas.length >= 4 ? Math.round((r.deltas.reduce((a, b) => a + b, 0) / r.deltas.length) * 1000) : null
+    const timingMs = timing
     let rampMsg: string | undefined
     if (cfg.current.mode === 'tempo' && rampRef.current) {
       if (res.accuracy >= 0.9 && cfg.current.tempoPct < 120) {
@@ -449,7 +526,11 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
     // La pédale s'enfonce souvent juste après la note : on laisse le temps au dernier geste.
     if (pedalMarks.length) {
       const mode = cfg.current.mode
-      window.setTimeout(() => setPedalFb(evaluatePedal(mode)), 700)
+      window.setTimeout(() => {
+        const fb = evaluatePedal(mode)
+        setPedalFb(fb)
+        if (pieceId && fb.total > 0 && fb.detected) recordPieceRunPedal(pieceId, runT, +(fb.ok / fb.total).toFixed(2))
+      }, 700)
     }
     if (cfg.current.loopOn) {
       r.timer = window.setTimeout(() => start(), 1500)
@@ -512,7 +593,7 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
           if (!hit.has(n.midi)) {
             r.missed++
             addErr(stepsRef.current[r.missIdx].measure)
-            colorEl(n.el, BAD)
+            paint(n.el, BAD)
           }
         }
         r.missIdx++
@@ -635,7 +716,7 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
         r.pending.delete(e.midi)
         r.correct++
         recordNote(null, true)
-        step.notes.filter((n) => n.midi === e.midi && isUser(n)).forEach((n) => colorEl(n.el, GOOD))
+        step.notes.filter((n) => n.midi === e.midi && isUser(n)).forEach((n) => paint(n.el, GOOD))
         if (r.pending.size === 0) advance()
         else updateHints()
       } else if (!step.notes.some((n) => n.midi === e.midi)) {
@@ -658,8 +739,8 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
           r.correct++
           r.deltas.push(now - T(j))
           recordNote(null, true)
-          colorEl(target.el, GOOD)
-          if (!rhythmOnly) stepsRef.current[j].notes.filter((n) => n.midi === e.midi).forEach((n) => colorEl(n.el, GOOD))
+          paint(target.el, GOOD)
+          if (!rhythmOnly) stepsRef.current[j].notes.filter((n) => n.midi === e.midi).forEach((n) => paint(n.el, GOOD))
           return
         }
       }
@@ -719,7 +800,12 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
             🔊 Écouter
           </button>
         </div>
-        {!lockMode && (
+        {!rhythmOnly && (
+          <button className={`btn small printed-toggle ${printed ? 'on' : ''}`} onClick={() => { setPrinted((p) => !p); resetColors(); setResult(null); setFeedback(null) }} disabled={running} aria-pressed={printed} title="Comme sur une partition papier : pas de curseur, pas de défilement, pas d’aide, au tempo">
+            📄 Partition imprimée
+          </button>
+        )}
+        {!lockMode && !printed && (
           <div className="group seg" role="radiogroup" aria-label="Mode">
             <button className={mode === 'wait' ? 'on' : ''} onClick={() => setMode('wait')} disabled={running}>Attente</button>
             <button className={mode === 'tempo' ? 'on' : ''} onClick={() => setMode('tempo')} disabled={running}>Tempo</button>
@@ -754,19 +840,26 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
         </label>
       </div>
 
-      <div className={`score ${showNames ? 'with-names' : ''}`} ref={scoreRef} />
+      {printed && status !== 'done' && (
+        <p className="small muted printed-tip">
+          📄 Comme sur papier : pas de curseur, la partition ne défile pas et ne t’aide pas. Écoute les {r.beats || 4} clics de décompte, garde les yeux une mesure en avance et <strong>ne t’arrête jamais</strong>, même après une fausse note. Le bilan s’affiche à la fin.{' '}
+          <button className="link" onClick={() => window.print()}>🖨 Imprimer cette partition</button>
+        </p>
+      )}
+      <div className={`score ${showNames && !printed ? 'with-names' : ''} ${printed ? 'printed' : ''}`} ref={scoreRef} />
       {status === 'loading' && <p className="muted">Chargement de la partition…</p>}
       {status === 'error' && <p className="error">Impossible de lire cette partition : {error}</p>}
 
       <div className="player-status">
-        {pedalHint && <span className={`pill pedal-hint ${pedalHint.ok ? 'ok' : 'ko'} ${pedalDown ? 'down' : ''}`} title="Le pied de la pédale de résonance">🦶 {pedalHint.label}</span>}
+        {pedalHint && !(printed && running) && <span className={`pill pedal-hint ${pedalHint.ok ? 'ok' : 'ko'} ${pedalDown ? 'down' : ''}`} title="Le pied de la pédale de résonance">🦶 {pedalHint.label}</span>}
         {status === 'countin' && <span className="pill">Prépare-toi… {Array.from({ length: r.beats }, (_, k) => k + 1).join(', ')}</span>}
-        {(status === 'playing' || status === 'countin') && (
+        {(status === 'playing' || status === 'countin') && !printed && (
           <span className="pill">
             ✅ {r.correct} &nbsp; ❌ {r.wrong}
             {mode === 'tempo' && <> &nbsp; ⏭ {r.missed} ratées</>}
           </span>
         )}
+        {status === 'playing' && printed && <span className="muted">Suis la partition des yeux, compte, continue quoi qu’il arrive.</span>}
         {status === 'playing' && mode === 'wait' && <span className="muted">Joue la note sous le curseur, la partition t’attend.</span>}
         {status === 'done' && result && (
           <div className="result">
@@ -810,7 +903,7 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
           )}
         </div>
       )}
-      <Piano from={range[0]} to={range[1]} marks={marks} fingers={fingerMarks} />
+      {!printed && <Piano from={range[0]} to={range[1]} marks={marks} fingers={fingerMarks} />}
     </div>
   )
 }

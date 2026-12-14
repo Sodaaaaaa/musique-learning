@@ -328,6 +328,117 @@ export const ADVANCED_UNITS: Unit[] = [
   },
   // =====================================================================
   {
+    id: 'u-papier',
+    title: 'Lire sur une partition imprimée',
+    emoji: '📄',
+    lessons: [
+      {
+        id: 'l-lire-avance',
+        title: 'Sans curseur : lire en avance',
+        minutes: 8,
+        goal: 'Suivre une partition qui ne bouge pas, sans curseur, les yeux une mesure en avance.',
+        steps: [
+          {
+            title: 'Sur papier, rien ne t’aide',
+            text: [
+              'Dans l’appli, un **curseur vert** suit les notes et la partition **défile toute seule**. C’est confortable, mais une vraie partition imprimée ne fait rien de tout ça.',
+              'Le bouton **📄 Partition imprimée** enlève tout : pas de curseur, pas de défilement, pas de noms de notes, pas de touches allumées, pas de couleurs pendant le jeu. Tu découvres ton résultat **à la fin**, comme avec un professeur.',
+            ],
+          },
+          {
+            title: 'Les yeux en avance',
+            text: [
+              'Quand tu joues une note, tes yeux doivent déjà être sur **la suivante**, puis rapidement sur **la mesure suivante**. C’est comme lire un texte à voix haute : on lit les mots d’après pendant qu’on prononce ceux-ci.',
+              'Repère le chemin avant de jouer : la partition se lit **ligne par ligne** (on appelle chaque ligne un **système**). À la fin d’une ligne, l’œil saute **au début de la ligne suivante** : prépare ce saut une ou deux notes avant.',
+              'Le **numéro de mesure** au début de chaque ligne t’aide à te repérer si tu te perds.',
+            ],
+          },
+          {
+            title: 'Si tu te perds',
+            text: [
+              'Sur papier, tu peux te perdre : c’est normal. Ne cherche pas la note manquée : retrouve **le début de la mesure suivante** et repars avec le métronome.',
+              'Astuce : pose un doigt de la main libre sous la partition au début, puis fais-le de moins en moins.',
+            ],
+          },
+        ],
+        exercises: [
+          { kind: 'piece', title: 'Ode à la joie, sans curseur', pieceId: 'ode-joie', mode: 'tempo', hands: 'right', tempoPct: 70, printed: true, howto: 'Un morceau que tu connais : cette fois sans curseur. Suis chaque mesure du regard et compte « 1, 2, 3, 4 ».' },
+          { kind: 'piece', title: 'Promenade sur deux lignes (avec curseur)', pieceId: 'lecture-papier-1', mode: 'wait', hands: 'right', howto: 'D’abord avec l’aide habituelle. Repère les endroits où on change de ligne.' },
+          { kind: 'piece', title: 'Promenade sur deux lignes (papier)', pieceId: 'lecture-papier-1', mode: 'tempo', hands: 'right', tempoPct: 70, printed: true, howto: 'Maintenant sans curseur. Prépare le saut de ligne : tes yeux arrivent au bout de la ligne avant tes doigts.' },
+        ],
+        recap: ['Sur papier : pas de curseur, pas de défilement.', 'Les yeux une note, puis une mesure en avance.', 'Perdu ? On repart au début de la mesure suivante.'],
+        tipId: 'score-not-hands',
+      },
+      {
+        id: 'l-reprises',
+        title: 'Les barres de reprise',
+        minutes: 7,
+        goal: 'Suivre une partition avec des barres de reprise sans te perdre.',
+        steps: [
+          {
+            title: 'Rejouer un passage',
+            text: [
+              'Pour gagner de la place, les partitions imprimées n’écrivent pas deux fois un passage répété. On utilise des **barres de reprise** : une double barre épaisse avec **deux points**.',
+              'Les deux points sont **du côté du passage à rejouer**. Barre **‖:** au début du passage, barre **:‖** à la fin. Arrivé à **:‖**, tes yeux **remontent** jusqu’à **‖:** (ou au tout début s’il n’y en a pas) et tu rejoues le passage, puis tu continues.',
+            ],
+          },
+          {
+            title: 'Ce que fait l’appli',
+            text: [
+              'L’appli suit les reprises : le curseur remonte tout seul. En mode **📄 imprimée**, c’est à toi de faire le saut avec les yeux, sans t’arrêter.',
+              'Le saut est comme un changement de ligne : prépare-le une ou deux notes avant d’arriver à la barre.',
+            ],
+          },
+        ],
+        exercises: [
+          { kind: 'piece', title: 'Au clair de la lune avec reprise', pieceId: 'lune-reprise', mode: 'wait', hands: 'right', howto: 'Quatre mesures écrites, huit jouées : à la barre de reprise, remonte au début.' },
+          { kind: 'piece', title: 'Frère Jacques en reprises', pieceId: 'frere-jacques-reprises', mode: 'wait', hands: 'both', howto: 'Chaque mesure est jouée deux fois. Suis le curseur et regarde comment il remonte.' },
+          { kind: 'piece', title: 'Frère Jacques en reprises (papier)', pieceId: 'frere-jacques-reprises', mode: 'tempo', hands: 'right', tempoPct: 75, printed: true, howto: 'Sans curseur : à chaque **:‖**, rejoue la mesure une fois, puis passe à la suivante.' },
+        ],
+        recap: ['‖: … :‖ = on joue le passage deux fois.', 'Les deux points sont du côté du passage à rejouer.', 'Prépare le saut avant d’arriver à la barre.'],
+        tipId: 'small-chunks',
+      },
+      {
+        id: 'l-papier-tempo',
+        title: 'Jouer sur papier au bon tempo',
+        minutes: 9,
+        goal: 'Jouer une partition imprimée du début à la fin, au tempo, sans t’arrêter.',
+        steps: [
+          {
+            title: 'Avant de jouer',
+            text: [
+              'Regarde l’**indication de tempo** et le **chiffrage**. Lis la partition en entier en silence : clé, armure, rythmes, sauts de ligne, reprises.',
+              'Écoute le **décompte** du métronome (une mesure de clics) en comptant dans ta tête : tu commences sur le « 1 » suivant.',
+            ],
+          },
+          {
+            title: 'Pendant',
+            text: [
+              'Le métronome est le chef d’orchestre : il ne t’attend pas. **Compte** les temps en jouant, à voix basse si tu peux.',
+              'Une fausse note ? **Continue**. Un trou ? **Retrouve le temps suivant**. S’arrêter pour corriger est une habitude à perdre : sur scène, on ne recommence pas.',
+              'Commence à **70 %** du tempo, puis monte de 10 % à chaque passage réussi : c’est ta fiche de **maîtrise** du morceau qui garde la trace du tempo atteint.',
+            ],
+          },
+          {
+            title: 'Avec une vraie feuille',
+            text: [
+              'Sur la page d’un morceau, en mode **📄 Partition imprimée**, le lien **🖨 Imprimer cette partition** sort la partition sur papier. Pose-la sur le pupitre et joue avec l’appli ouverte à côté : elle écoute, toi tu lis la feuille.',
+              'Pour qu’un morceau soit **maîtrisé** (palier 6/6), il faut l’avoir joué au tempo deux jours différents **et** sur partition imprimée.',
+            ],
+          },
+        ],
+        exercises: [
+          { kind: 'piece', title: 'Promenade à deux mains (attente)', pieceId: 'lecture-papier-1', mode: 'wait', hands: 'both', howto: 'Mets les notes en place à deux mains, avec l’aide.' },
+          { kind: 'piece', title: 'Promenade à deux mains (papier, 80 %)', pieceId: 'lecture-papier-1', mode: 'tempo', hands: 'both', tempoPct: 80, printed: true, howto: 'Décompte, puis on ne s’arrête plus jusqu’à la double barre finale.' },
+          { kind: 'sight', title: 'Déchiffrage sur papier', level: 3, mode: 'tempo', printed: true, howto: SIGHT_HOWTO },
+        ],
+        recap: ['Avant : tempo, chiffrage, lecture silencieuse.', 'Pendant : on compte, on ne s’arrête jamais.', 'On commence lent et on monte de 10 % à chaque réussite.'],
+        tipId: 'count-aloud',
+      },
+    ],
+  },
+  // =====================================================================
+  {
     id: 'u-technique',
     title: 'Technique : gammes et arpèges',
     emoji: '🏃',

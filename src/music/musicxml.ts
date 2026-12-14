@@ -23,6 +23,8 @@ export interface PieceDef {
   pickup?: boolean // la 1re mesure est une anacrouse (incomplète)
   /** Écriture de la pédale : « Ped. … ✱ » (défaut) ou ligne avec crochets. */
   pedal?: 'sign' | 'line'
+  /** Barres de reprise : passages [de, à] (mesures comptées à partir de 1) joués deux fois. */
+  repeats?: [number, number][]
   rh: string
   lh?: string
   description?: string
@@ -170,6 +172,9 @@ export function pieceToMusicXml(p: PieceDef): string {
   rh.forEach((src, i) => {
     const num = p.pickup ? i : i + 1
     let xml = `<measure number="${num}"${p.pickup && i === 0 ? ' implicit="yes"' : ''}>`
+    const repeatStart = p.repeats?.some(([a]) => a === i + 1)
+    const repeatEnd = p.repeats?.some(([, b]) => b === i + 1)
+    if (repeatStart) xml += `<barline location="left"><bar-style>heavy-light</bar-style><repeat direction="forward"/></barline>`
     if (i === 0) {
       xml += `<attributes><divisions>${DIV}</divisions><key><fifths>${p.key ?? 0}</fifths></key><time><beats>${beats}</beats><beat-type>${beatType}</beat-type></time>`
       xml += staves === 2 ? `<staves>2</staves><clef number="1"><sign>G</sign><line>2</line></clef><clef number="2"><sign>F</sign><line>4</line></clef>` : `<clef><sign>G</sign><line>2</line></clef>`
@@ -181,7 +186,8 @@ export function pieceToMusicXml(p: PieceDef): string {
       xml += `<backup><duration>${r.duration}</duration></backup>`
       xml += measureXml(lh[i], 2, 5, full, left).xml
     }
-    if (i === rh.length - 1) xml += `<barline location="right"><bar-style>light-heavy</bar-style></barline>`
+    if (repeatEnd) xml += `<barline location="right"><bar-style>light-heavy</bar-style><repeat direction="backward"/></barline>`
+    else if (i === rh.length - 1) xml += `<barline location="right"><bar-style>light-heavy</bar-style></barline>`
     measures += xml + '</measure>'
   })
   return wrap(p.title, p.composer, measures)

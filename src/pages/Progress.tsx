@@ -2,6 +2,7 @@ import { ALL_LESSONS } from '../data/curriculum'
 import { noteLabel, noteToMidi } from '../music/notes'
 import { level, sessionsInWeek, useStore, weekStart } from '../store'
 import { BADGES, dayStreak } from '../data/badges'
+import { Repertoire } from '../components/Repertoire'
 
 const WEEK = 7 * 24 * 3600_000
 
@@ -29,6 +30,8 @@ export function ProgressPage() {
         <div className="card stat"><span className="num">{level(s.xp).lvl}</span>niveau ({s.xp} XP)</div>
         <div className="card stat"><span className="num">🔥 {dayStreak(s)}</span>jour{dayStreak(s) > 1 ? 's' : ''} d’affilée</div>
       </div>
+
+      <Repertoire />
 
       <section className="card">
         <h2>Mes autocollants <span className="muted small">{Object.keys(s.badges ?? {}).length}/{BADGES.length}</span></h2>
