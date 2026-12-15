@@ -200,6 +200,7 @@ export function ScorePlayer({ xml, tempo, initialMode = 'wait', initialHands = '
   const computeSteps = useCallback(() => {
     const osmd = osmdRef.current!
     const c = osmd.cursor
+    if (!c) return
     c.show()
     c.reset()
     const steps: Step[] = []

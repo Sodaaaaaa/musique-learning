@@ -5,6 +5,7 @@ import { useNoteInput } from '../music/input'
 import { midiLetter, noteLabel, noteToMidi, type Letter } from '../music/notes'
 import { recordNote, useStore } from '../store'
 import { AssistPiano, type KeyMark } from './Piano'
+import { MissFlash, useMissFlash } from './MissFlash'
 import { KEYS_SPEED, roundCredit, speedNote, type ExerciseDetails } from '../music/speed'
 
 interface Props {
@@ -26,6 +27,7 @@ export function KeyFinder({ targets, rounds, onFinish }: Props) {
   const [errors, setErrors] = useState(0)
   const [marks, setMarks] = useState<Record<number, KeyMark>>({})
   const lock = useRef(false)
+  const { miss, flag, clear } = useMissFlash()
   // La touche trouvée à la manche précédente : on en demande une autre (sinon on rejoue la même sans chercher).
   const [prevKey, setPrevKey] = useState<number | null>(null)
   const [sameMsg, setSameMsg] = useState(false)
@@ -48,6 +50,7 @@ export function KeyFinder({ targets, rounds, onFinish }: Props) {
     }
     if (midiLetter(e.midi) === target) {
       setSameMsg(false)
+      clear()
       const sec = (performance.now() - shownAt.current) / 1000
       credits.current.push(roundCredit(errors === 0, sec, KEYS_SPEED))
       secs.current.push(sec)
@@ -76,6 +79,7 @@ export function KeyFinder({ targets, rounds, onFinish }: Props) {
       }, 450)
     } else {
       if (errors === 0) recordNote(null, false)
+      flag(e.midi)
       setErrors((x) => x + 1)
       setMarks({ ...(errors >= 0 ? allOf(target, 'hint') : {}), [e.midi]: 'bad' })
     }
@@ -84,6 +88,7 @@ export function KeyFinder({ targets, rounds, onFinish }: Props) {
   return (
     <div className="keyfinder">
       <span className="pill">{done} / {rounds}</span>
+      <MissFlash miss={miss} />
       <p className="ask">
         Joue un <strong>{noteLabel(target, settings.notation)}</strong>
         {!lock.current && prevKey !== null && midiLetter(prevKey) === target && <> … <strong>un autre</strong> que le dernier</>}

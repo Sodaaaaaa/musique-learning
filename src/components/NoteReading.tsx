@@ -7,6 +7,7 @@ import { noteLabel, noteToMidi } from '../music/notes'
 import { getState, recordNote, useStore } from '../store'
 import { AssistPiano, type KeyMark } from './Piano'
 import { StaffNote } from './StaffNote'
+import { MissFlash, useMissFlash } from './MissFlash'
 import { READING_SPEED, roundCredit, speedNote, type ExerciseDetails } from '../music/speed'
 
 interface Props {
@@ -46,6 +47,7 @@ export function NoteReading({ pool, rounds = 12, durationSec, onFinish }: Props)
   const shownAt = useRef(performance.now())
   const finished = useRef(false)
   const lock = useRef(false)
+  const { miss, flag, clear } = useMissFlash()
   const credits = useRef<number[]>([])
   const secs = useRef<number[]>([])
 
@@ -80,6 +82,7 @@ export function NoteReading({ pool, rounds = 12, durationSec, onFinish }: Props)
     if (e.type !== 'on' || lock.current || finished.current) return
     const target = noteToMidi(note)
     if (e.midi === target) {
+      clear()
       const ms = performance.now() - shownAt.current
       recordNote(note, errors === 0, ms)
       credits.current.push(roundCredit(errors === 0, ms / 1000, READING_SPEED))
@@ -106,6 +109,7 @@ export function NoteReading({ pool, rounds = 12, durationSec, onFinish }: Props)
       }, 450)
     } else {
       if (errors === 0) recordNote(note, false)
+      flag(e.midi)
       setErrors((x) => x + 1)
       setFlash('bad')
       // Indice : on montre la bonne touche et celle jouée.
@@ -125,7 +129,10 @@ export function NoteReading({ pool, rounds = 12, durationSec, onFinish }: Props)
         {durationSec ? <span className="pill big">⏱ {timeLeft}s</span> : <span className="pill">{done} / {rounds}</span>}
         <span className="pill">✅ {firstTry} du premier coup</span>
       </div>
-      <StaffNote note={note} state={flash} />
+      <div className="miss-wrap">
+        <StaffNote note={note} state={flash} />
+        <MissFlash miss={miss} />
+      </div>
       <p className="reading-help">
         {errors > 0 ? (
           <>C’est un <strong>{noteLabel(note, settings.notation)}</strong> — la touche est en jaune sur le clavier.</>

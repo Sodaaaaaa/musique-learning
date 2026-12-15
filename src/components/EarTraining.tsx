@@ -6,6 +6,7 @@ import { useNoteInput } from '../music/input'
 import { midiLabel, noteToMidi } from '../music/notes'
 import { recordNote, useStore } from '../store'
 import { AssistPiano, type KeyMark } from './Piano'
+import { MissFlash, useMissFlash } from './MissFlash'
 
 interface Props {
   pool: string[]
@@ -57,13 +58,17 @@ export function EarTraining({ pool, length, rounds, onFinish }: Props) {
   const [marks, setMarks] = useState<Record<number, KeyMark>>({})
   const [reveal, setReveal] = useState(false)
   const lock = useRef(false)
+  const { miss, flag, clear } = useMissFlash()
+  // Notes de l'écoute en cours : coupées avant d'en relancer une (sinon elles s'empilent).
+  const playing = useRef<(() => void)[]>([])
   const finished = useRef(false)
 
   const play = useCallback((s: number[]) => {
+    playing.current.forEach((stop) => stop())
     const t = audioNow() + 0.1
-    playNote(REF, 0.7, t, 0.55)
-    s.forEach((m, i) => playNote(m, 0.6, t + 1.0 + i * 0.7, 0.55))
+    playing.current = [playNote(REF, 0.7, t, 0.55), ...s.map((m, i) => playNote(m, 0.6, t + 1.0 + i * 0.7, 0.55))]
   }, [])
+  useEffect(() => () => playing.current.forEach((stop) => stop()), [])
 
   // Joue la séquence à chaque nouvelle manche
   useEffect(() => {
@@ -82,6 +87,7 @@ export function EarTraining({ pool, length, rounds, onFinish }: Props) {
     // On travaille l'oreille relative : la bonne note dans n'importe quelle octave compte.
     if (e.midi % 12 === target % 12) {
       setRefMsg(false)
+      clear()
       setMarks((m) => ({ ...m, [target]: 'good' }))
       if (pos + 1 < seq.length) {
         setPos(pos + 1)
@@ -109,6 +115,7 @@ export function EarTraining({ pool, length, rounds, onFinish }: Props) {
         setReveal(false)
       }, 700)
     } else {
+      flag(e.midi)
       setErrors((n) => n + 1)
       setMarks((m) => ({ ...m, [e.midi]: 'bad' }))
       window.setTimeout(() => setMarks((m) => {
@@ -133,6 +140,7 @@ export function EarTraining({ pool, length, rounds, onFinish }: Props) {
         <span className="pill">✅ {firstTry} du premier coup</span>
       </div>
       <p className="ask">👂 Do… puis {length > 1 ? `${length} notes mystère` : 'une note mystère'}</p>
+      <MissFlash miss={miss} />
       <p className="ear-steps">
         <span className="ear-ref">Do <small>repère</small></span>
         {seq.map((_, k) => (

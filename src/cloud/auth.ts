@@ -1,4 +1,4 @@
-// Connexion avec un compte GitHub (OAuth via Supabase).
+// Connexion : e-mail + mot de passe, lien ou code reçu par e-mail, ou compte GitHub (via Supabase).
 import { useSyncExternalStore } from 'react'
 import type { EmailOtpType, Session } from '@supabase/supabase-js'
 import { setUid, supabase } from './supabase'
@@ -91,6 +91,40 @@ export async function signInWithEmail(email: string): Promise<string | null> {
   if (/rate limit|security purposes/i.test(error.message))
     return 'Trop d’e-mails envoyés récemment (limite de Supabase : quelques-uns par heure). Réessaie plus tard, ou connecte-toi avec GitHub.'
   return error.message
+}
+const frAuthError = (m: string) =>
+  /invalid login credentials/i.test(m)
+    ? 'E-mail ou mot de passe incorrect.'
+    : /email not confirmed/i.test(m)
+      ? 'Adresse pas encore confirmée : clique sur le lien reçu par e-mail.'
+      : /password should be at least|weak password/i.test(m)
+        ? 'Mot de passe trop court : au moins 6 caractères.'
+        : /rate limit|security purposes/i.test(m)
+          ? 'Trop de tentatives : réessaie dans quelques minutes.'
+          : /same.*password|different from the old/i.test(m)
+            ? 'C’est déjà ton mot de passe actuel.'
+            : m
+
+/** Connexion par e-mail + mot de passe. */
+export async function signInWithPassword(email: string, password: string): Promise<string | null> {
+  if (!supabase) return 'Synchro non configurée'
+  const { error } = await supabase.auth.signInWithPassword({ email, password })
+  return error ? frAuthError(error.message) : null
+}
+/** Création d'un compte avec mot de passe. Renvoie « confirm » si Supabase demande de confirmer l'adresse. */
+export async function signUpWithPassword(email: string, password: string): Promise<string | 'confirm' | null> {
+  if (!supabase) return 'Synchro non configurée'
+  const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } })
+  if (error) return frAuthError(error.message)
+  // Adresse déjà utilisée : Supabase renvoie un utilisateur sans identité (sans le dire, par sécurité).
+  if (data.user && (data.user.identities?.length ?? 0) === 0) return 'Un compte existe déjà avec cette adresse : connecte-toi (ou reçois un lien, puis choisis un mot de passe dans Réglages).'
+  return data.session ? null : 'confirm'
+}
+/** Choisir ou changer son mot de passe (une fois connecté, par exemple après un lien e-mail). */
+export async function setPassword(password: string): Promise<string | null> {
+  if (!supabase) return 'Synchro non configurée'
+  const { error } = await supabase.auth.updateUser({ password })
+  return error ? frAuthError(error.message) : null
 }
 export async function signOut() {
   if (!supabase) return

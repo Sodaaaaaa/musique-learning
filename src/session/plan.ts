@@ -140,7 +140,13 @@ export function masteryExercise(s: State, pieceId: string, budget = 99): Exercis
       ? 'Pas de curseur ni d’aide : yeux une mesure en avance, compte avec le métronome et ne t’arrête jamais.'
       : n.section
         ? `On cible le passage qui coince (mesures ${n.section[0]} à ${n.section[1]}). Lentement et juste, plusieurs fois.`
-        : 'Joue-le une ou deux fois. Ta fiche de maîtrise se met à jour toute seule.',
+        : n.mode === 'wait'
+          ? lvl === 0
+            ? 'Écoute-le d’abord (🔊), puis joue **à ton rythme** : la partition t’attend, pas de métronome. Les noms des notes sont écrits dessous. Objectif : 90 % de notes justes.'
+            : '**À ton rythme**, sans métronome : la partition t’attend. On le rejoue jusqu’à 90 % de notes justes.'
+          : n.tempoPct <= 60
+            ? 'Tu connais les notes : maintenant **avec le métronome**, tout doucement (60 %). Compte « 1, 2, 3, 4 » et ne t’arrête pas si tu rates une note.'
+            : `Avec le métronome, un peu plus vite (${n.tempoPct} %). Réussi à 90 %, on accélérera encore la prochaine fois.`,
   }
   return { kind: 'exercise', ex, minutes, why: `Ton morceau du moment (palier ${lvl}/6 · ${LEVELS[lvl].name}).` }
 }
@@ -155,7 +161,8 @@ function reviewExercise(s: State, k: Knowledge, budget: number): ExerciseItem | 
   const p = pieceById(id)!
   const lvl = masteryLevel(m)
   const h = m.target ?? targetHands(p)
-  const tempoPct = lvl >= 5 ? 100 : (m.bestTempo[h] ?? 70)
+  // Au palier « en rythme », chaque révision vise un cran plus vite, jusqu'au vrai tempo.
+  const tempoPct = lvl >= 5 ? 100 : lvl === 4 ? nextStep(m, h).tempoPct : (m.bestTempo[h] ?? 70)
   const ex: Exercise = {
     kind: 'piece',
     title: `${p.title} (révision)`,
@@ -172,6 +179,8 @@ function reviewExercise(s: State, k: Knowledge, budget: number): ExerciseItem | 
 const genPiece: ExGen = (k, s, budget, seed) => {
   const review = reviewExercise(s, k, budget)
   if (review) return review
+  // Les pièces techniques (« Cinq doigts », gammes…) ne reviennent que tant qu'elles ne sont pas réussies.
+  k = { ...k, pieces: k.pieces.filter((p) => isRepertoire(p.pieceId) || (s.pieces[p.pieceId]?.stars ?? 0) < 2) }
   if (!k.pieces.length) return null
   // On privilégie les morceaux les moins bien réussis.
   // À égalité, les morceaux les plus récents du parcours (rejouer « Cinq doigts » n'apporte rien à un élève avancé).
@@ -394,9 +403,12 @@ export function buildPlan(s: State, minutes: number, seed = s.sessions.length, a
   addExercise(false)
 
   // Le morceau du moment : celui que l'élève a épinglé, sinon le dernier travaillé et pas encore maîtrisé.
-  const current = currentPiece(s, seed)
-  if (current && minutes >= 10 && !counts[`piece:${current}`] && !inLessonPieces().has(current)) {
-    const item = masteryExercise(s, current, remaining - endTip - 1)
+  // Il arrive dès les premières séances, dès que l'élève connaît Do-Ré-Mi sur le clavier.
+  const current = currentPiece(s, seed, known)
+  const keysKnown = () => known.includes('l-do-re-mi')
+  const addCurrent = (budget: number) => {
+    if (!current || minutes < 10 || counts[`piece:${current}`] || inLessonPieces().has(current) || !keysKnown()) return
+    const item = masteryExercise(s, current, budget)
     if (item) {
       plan.push(item)
       counts[`piece:${current}`] = 1
@@ -404,6 +416,7 @@ export function buildPlan(s: State, minutes: number, seed = s.sessions.length, a
       lastType = 'piece'
     }
   }
+  addCurrent(remaining - endTip - 1)
   let guard = 0
   while (guard++ < 30 && remaining - endTip >= 1) {
     if (!pauseDone && remaining <= minutes / 2) {
@@ -424,6 +437,8 @@ export function buildPlan(s: State, minutes: number, seed = s.sessions.length, a
     // Plus d'exercice possible : une leçon de plus si elle tient, sinon on s'arrête.
     if (!(next && next.minutes <= remaining - endTip + 1 && addLesson())) break
   }
+  // Tout début de parcours : le morceau du moment vient après les leçons de clavier.
+  addCurrent(remaining - endTip + 1.5)
   // Garantie : au moins un exercice dans la séance, même courte.
   if (!plan.some((p) => p.kind === 'exercise')) addExercise(true)
   if (!pauseDone && minutes >= 15) {
@@ -439,14 +454,34 @@ export function buildPlan(s: State, minutes: number, seed = s.sessions.length, a
   return plan
 }
 
-/** Morceau à faire avancer dans les séances : épinglé, ou à défaut le dernier travaillé (non maîtrisé, joué il y a moins de 10 jours). */
-export function currentPiece(s: State, seed = 0): string | undefined {
+/** Vrai morceau (pas un échauffement, une gamme ou une étude). */
+const TECHNICAL = /^(Échauffement|Exercice|Étude|Technique|C\.-L\. Hanon)/
+export const isRepertoire = (pieceId: string) => {
+  const p = pieceById(pieceId)
+  return !!p && !TECHNICAL.test(p.composer ?? '')
+}
+
+/** Les vrais morceaux du parcours, dans l'ordre, avec la place de la leçon où ils apparaissent. */
+function repertoirePath(): { pieceId: string; at: number }[] {
+  const out: { pieceId: string; at: number }[] = []
+  ALL_LESSONS.forEach((l, at) => {
+    for (const e of l.exercises) if (e.kind === 'piece' && isRepertoire(e.pieceId) && !out.some((x) => x.pieceId === e.pieceId)) out.push({ pieceId: e.pieceId, at })
+  })
+  return out
+}
+
+/**
+ * Morceau à faire avancer dans les séances (« morceau du moment ») : celui que l'élève a épinglé,
+ * sinon le prochain vrai morceau du parcours pas encore joué en rythme (palier 4), un peu en avance
+ * sur les leçons : on joue l'Ode à la joie dès les premières séances, à son rythme, puis on accélère.
+ * Une fois en rythme, il revient en révision espacée (de plus en plus vite) et le suivant prend sa place.
+ */
+export function currentPiece(s: State, seed = 0, known?: string[]): string | undefined {
   const pinned = (s.currentPieces ?? []).filter((id) => pieceById(id))
   if (pinned.length) return pinned[seed % pinned.length]
-  const recent = Object.entries(s.mastery ?? {})
-    .filter(([id, m]) => pieceById(id) && masteryLevel(m) < 6 && Date.now() - m.lastPlayed < 10 * 86400_000 && !m.history.every((r) => r.section))
-    .sort((a, b) => b[1].lastPlayed - a[1].lastPlayed)
-  return recent[0]?.[0]
+  const done = known ?? ALL_LESSONS.filter((l) => (s.lessons[l.id]?.stars ?? 0) >= 1).map((l) => l.id)
+  const reach = done.length + 6
+  return repertoirePath().find((x) => x.at <= reach && masteryLevel(s.mastery?.[x.pieceId]) < 4)?.pieceId
 }
 
 export function planItemTitle(it: PlanItem): string {

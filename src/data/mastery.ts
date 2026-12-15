@@ -119,7 +119,9 @@ export function nextStep(m: PieceMastery | undefined, target?: Hands): NextStep 
   const measures = m?.measures ?? 0
   // Un passage qui coince nettement : on le travaille en boucle d'abord.
   const worst = m ? Object.entries(m.weak).sort((a, b) => b[1] - a[1])[0] : undefined
-  const section: [number, number] | undefined = worst && worst[1] >= 2 && measures > 4 ? [Math.max(1, Number(worst[0]) - 1), Math.min(measures, Number(worst[0]) + 1)] : undefined
+  // (seulement sur un morceau déjà joué plusieurs fois en entier, et assez long pour qu'un extrait ait du sens)
+  const wholeRuns = m ? m.history.filter((r) => !r.section).length : 0
+  const section: [number, number] | undefined = worst && worst[1] >= 2 && measures > 8 && wholeRuns >= 3 ? [Math.max(1, Number(worst[0]) - 1), Math.min(measures, Number(worst[0]) + 1)] : undefined
   if (lvl <= 1 && h === 'both') {
     const hand: Hands = ok(m ?? emptyMastery(0), 'wait|right') ? 'left' : 'right'
     return { label: `Main ${hand === 'right' ? 'droite' : 'gauche'} seule, en mode attente`, mode: 'wait', hands: hand, tempoPct: 100 }

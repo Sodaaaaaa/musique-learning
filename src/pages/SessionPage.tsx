@@ -17,12 +17,19 @@ function PlanExercise({ item, onDone }: { item: Extract<PlanItem, { kind: 'exerc
   const [acc, setAcc] = useState<number | null>(null)
   const [details, setDetails] = useState<ExerciseDetails | null>(null)
   const [attempt, setAttempt] = useState(0)
+  const [last, setLast] = useState<number | null>(null)
   const ex = item.ex
   const finish = (a: number, d?: ExerciseDetails) => {
     recordExercise({ pieceId: ex.kind === 'piece' ? ex.pieceId : undefined, accuracy: a, kind: ex.kind, challengeScore: ex.kind === 'reading' && ex.durationSec ? d?.correct : undefined })
     setAcc((prev) => Math.max(prev ?? 0, a))
+    setLast(a)
     setDetails(d ?? null)
   }
+  // Morceau : on le rejoue jusqu'à le réussir (90 %), quelques essais au plus pour ne pas s'épuiser.
+  const PIECE_GOAL = 0.9
+  const MAX_TRIES = 4
+  const pieceOk = (acc ?? 0) >= PIECE_GOAL
+  const triesLeft = MAX_TRIES - (attempt + 1)
   return (
     <section className="exercise">
       <h2>{ex.title}</h2>
@@ -44,10 +51,36 @@ function PlanExercise({ item, onDone }: { item: Extract<PlanItem, { kind: 'exerc
       ) : (
         <ExerciseView key={attempt} ex={ex} onFinish={finish} scored />
       )}
-      {ex.kind === 'piece' && acc !== null && (
-        <div className="actions end">
-          <span className="muted small">Tu peux rejouer pour améliorer ton score.</span>
-          <button data-pedal className="btn primary" onClick={() => onDone(acc)}>Étape suivante →</button>
+      {ex.kind === 'piece' && acc !== null && last !== null && (
+        <div className="card piece-retry">
+          {pieceOk ? (
+            <>
+              <p><strong>Réussi ! 🎉</strong> {Math.round(acc * 100)} % de notes justes{attempt > 0 ? ` (essai ${attempt + 1})` : ''}.</p>
+              <div className="actions">
+                <button data-back className="btn" onClick={() => { setLast(null); setAttempt((n) => n + 1) }}>Rejouer</button>
+                <button data-pedal className="btn primary big" onClick={() => onDone(acc)}>Étape suivante →</button>
+              </div>
+            </>
+          ) : triesLeft > 0 ? (
+            <>
+              <p>
+                <strong>{Math.round((last ?? acc) * 100)} %</strong> — objectif {Math.round(PIECE_GOAL * 100)} %. On le rejoue ? Ça vient à chaque essai.
+                <span className="muted small"> (encore {triesLeft} essai{triesLeft > 1 ? 's' : ''} possible{triesLeft > 1 ? 's' : ''})</span>
+              </p>
+              <div className="actions">
+                <button data-skip className="btn" onClick={() => onDone(acc)}>Passer à la suite</button>
+                <button data-pedal className="btn primary big" onClick={() => { setLast(null); setAttempt((n) => n + 1) }}>↺ Encore une fois</button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p>Meilleur essai : <strong>{Math.round(acc * 100)} %</strong>. Pas encore 90 %, mais c’est en route : on le retravaille à la prochaine séance.</p>
+              <div className="actions">
+                <button data-back className="btn" onClick={() => { setLast(null); setAttempt((n) => n + 1) }}>Rejouer quand même</button>
+                <button data-pedal className="btn primary big" onClick={() => onDone(acc)}>Étape suivante →</button>
+              </div>
+            </>
+          )}
         </div>
       )}
     </section>

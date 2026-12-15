@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { audioLocked } from '../music/audio'
 import { useMidiStatus, type PianoCommand } from '../music/input'
-import { navBlocked, navTarget } from '../ui/pianoNav'
+import { navAction } from '../ui/pianoNav'
 
 // [commande, touche du piano, touche de l'ordinateur, icône]
 const KEYS: [PianoCommand, string, string, string][] = [
@@ -30,9 +30,8 @@ export function PianoRemote() {
       setItems(
         KEYS.flatMap(([c, pianoKey, pcKey, icon]) => {
           const key = hasMidi ? pianoKey : pcKey
-          if (navBlocked(c)) return []
-          const el = navTarget(c)
-          return el ? [{ c, key, icon, label: clean(el.innerText || el.getAttribute('aria-label') || '') }] : []
+          const a = navAction(c)
+          return a ? [{ c, key, icon, label: clean(a.label) }] : []
         }),
       )
       setLocked(audioLocked())

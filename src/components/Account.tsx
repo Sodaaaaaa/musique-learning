@@ -1,6 +1,6 @@
 // Bouton de compte (en-tête) et carte « Compte & synchro » (réglages).
 import { useState } from 'react'
-import { signInWithEmail, signInWithGitHub, signOut, useAuth, verifyEmailCode } from '../cloud/auth'
+import { setPassword, signInWithEmail, signInWithGitHub, signInWithPassword, signOut, signUpWithPassword, useAuth, verifyEmailCode } from '../cloud/auth'
 import { useSyncStatus } from '../cloud/sync'
 
 export function AccountButton() {
@@ -33,8 +33,12 @@ export function AccountCard() {
       {auth.status === 'loading' && <p className="muted">Connexion…</p>}
       {auth.status === 'signed-out' && (
         <>
-          <p className="muted small">Connecte-toi pour retrouver ta progression et tes partitions importées sur tous tes ordinateurs.</p>
-          <EmailLogin />
+          <p className="muted small">Connecte-toi pour retrouver ta progression et tes partitions importées sur tous tes appareils.</p>
+          <PasswordLogin />
+          <details className="login-more">
+            <summary>Sans mot de passe : recevoir un lien par e-mail</summary>
+            <EmailLogin />
+          </details>
           <p className="muted small">ou</p>
           <button className="btn" onClick={() => void signInWithGitHub()}>
             Se connecter avec GitHub
@@ -52,6 +56,7 @@ export function AccountCard() {
             </span>
           </p>
           <p className="muted small">Tes partitions importées sont rangées dans ton espace privé : toi seul peux les lire.</p>
+          <ChangePassword />
           <button className="btn" onClick={() => void signOut()}>
             Se déconnecter
           </button>
@@ -102,6 +107,73 @@ function EmailLogin() {
       <button className="btn primary" disabled={state.kind === 'sending'}>
         {state.kind === 'sending' ? 'Envoi…' : 'Recevoir un lien de connexion'}
       </button>
+      {state.kind === 'error' && <span className="error small">{state.message}</span>}
+    </form>
+  )
+}
+
+function PasswordLogin() {
+  const [email, setEmail] = useState('')
+  const [pw, setPw] = useState('')
+  const [state, setState] = useState<{ kind: 'idle' | 'busy' | 'confirm' } | { kind: 'error'; message: string }>({ kind: 'idle' })
+  const run = (fn: typeof signInWithPassword | typeof signUpWithPassword) => async () => {
+    setState({ kind: 'busy' })
+    const err = await fn(email.trim(), pw)
+    setState(err === 'confirm' ? { kind: 'confirm' } : err ? { kind: 'error', message: err } : { kind: 'idle' })
+  }
+  if (state.kind === 'confirm')
+    return <p>📬 Compte créé ! Clique sur le lien envoyé à <strong>{email}</strong> pour confirmer ton adresse, puis connecte-toi ici avec ton mot de passe.</p>
+  return (
+    <form
+      className="login-form"
+      onSubmit={(e) => {
+        e.preventDefault()
+        void run(signInWithPassword)()
+      }}
+    >
+      <input type="email" required autoComplete="email" placeholder="ton@email.fr" value={email} onChange={(e) => setEmail(e.target.value)} />
+      <input type="password" required minLength={6} autoComplete="current-password" placeholder="Mot de passe" value={pw} onChange={(e) => setPw(e.target.value)} />
+      <div className="actions">
+        <button className="btn primary" disabled={state.kind === 'busy'}>{state.kind === 'busy' ? 'Connexion…' : 'Se connecter'}</button>
+        <button type="button" className="btn" disabled={state.kind === 'busy' || !email.includes('@') || pw.length < 6} onClick={() => void run(signUpWithPassword)()}>
+          Créer un compte
+        </button>
+      </div>
+      {state.kind === 'error' && <p className="error small">{state.message}</p>}
+      <p className="muted small">Déjà un compte créé avec un lien e-mail ? Connecte-toi une dernière fois par lien (ci-dessous), puis choisis ton mot de passe ici, dans Réglages.</p>
+    </form>
+  )
+}
+
+function ChangePassword() {
+  const [open, setOpen] = useState(false)
+  const [pw, setPw] = useState('')
+  const [state, setState] = useState<{ kind: 'idle' | 'busy' | 'done' } | { kind: 'error'; message: string }>({ kind: 'idle' })
+  if (!open)
+    return (
+      <p>
+        <button className="btn small" onClick={() => setOpen(true)}>🔑 Choisir / changer mon mot de passe</button>
+        {state.kind === 'done' && <span className="small"> ✅ Mot de passe enregistré : tu peux te connecter avec ton e-mail et ce mot de passe.</span>}
+      </p>
+    )
+  return (
+    <form
+      className="actions"
+      onSubmit={async (e) => {
+        e.preventDefault()
+        setState({ kind: 'busy' })
+        const err = await setPassword(pw)
+        if (err) setState({ kind: 'error', message: err })
+        else {
+          setState({ kind: 'done' })
+          setPw('')
+          setOpen(false)
+        }
+      }}
+    >
+      <input type="password" required minLength={6} autoComplete="new-password" placeholder="Nouveau mot de passe (6 caractères min.)" value={pw} onChange={(e) => setPw(e.target.value)} />
+      <button className="btn primary" disabled={state.kind === 'busy' || pw.length < 6}>{state.kind === 'busy' ? 'Enregistrement…' : 'Enregistrer'}</button>
+      <button type="button" className="btn" onClick={() => setOpen(false)}>Annuler</button>
       {state.kind === 'error' && <span className="error small">{state.message}</span>}
     </form>
   )

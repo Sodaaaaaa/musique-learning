@@ -10,7 +10,14 @@ export function audio(): AudioContext {
     ctx = new AudioContext({ latencyHint: 'interactive' })
     master = ctx.createGain()
     master.gain.value = 0.9
-    master.connect(ctx.destination)
+    // Limiteur : quand beaucoup de notes se superposent (pédale, réécoutes), le volume ne grimpe pas.
+    const limiter = ctx.createDynamicsCompressor()
+    limiter.threshold.value = -10
+    limiter.knee.value = 6
+    limiter.ratio.value = 12
+    limiter.attack.value = 0.003
+    limiter.release.value = 0.25
+    master.connect(limiter).connect(ctx.destination)
     void loadPiano() // premier son joué : on charge le vrai piano en arrière-plan
   }
   if (ctx.state === 'suspended') void ctx.resume()
@@ -163,6 +170,13 @@ export function noteOn(midi: number, velocity: number) {
   const v = startSample(midi, velocity, t)
   if (v) held.set(midi, v)
   else playNote(midi, 0.6, 0, velocity) // piano pas encore chargé : petit synthé
+  // Pas plus de 24 notes qui résonnent en même temps (les plus anciennes s'éteignent).
+  while (held.size + sustained.size > 24) {
+    const map = sustained.size ? sustained : held
+    const [oldest, voice] = map.entries().next().value as [number, Voice]
+    releaseVoice(voice, t, 0.1)
+    map.delete(oldest)
+  }
 }
 export function noteOff(midi: number) {
   const v = held.get(midi)
@@ -189,16 +203,47 @@ export function releaseAll() {
 }
 
 // ---------- Notes programmées (écoute, autre main, jingles) ----------
-/** Joue une note de durée donnée. `when` en temps AudioContext (0 = maintenant). */
-export function playNote(midi: number, duration = 0.6, when = 0, velocity = 0.5) {
+/** Joue une note de durée donnée. `when` en temps AudioContext (0 = maintenant).
+ *  Renvoie de quoi la couper (pour arrêter une écoute avant d'en relancer une). */
+export function playNote(midi: number, duration = 0.6, when = 0, velocity = 0.5): () => void {
   const ac = audio()
   const t = Math.max(when, ac.currentTime)
   const v = startSample(midi, velocity, t)
   if (v) {
     releaseVoice(v, t + Math.max(0.15, duration), 0.15)
-    return
+    return () => {
+      try {
+        const now = audio().currentTime
+        v.gain.gain.cancelScheduledValues(now)
+        v.gain.gain.setTargetAtTime(0.0001, now, 0.03)
+        v.src.stop(now + 0.2)
+      } catch {
+        /* déjà arrêtée */
+      }
+    }
   }
   synthNote(midi, duration, t, velocity)
+  return () => {}
+}
+
+/** Petit « bonk » grave et doux : la note jouée n'est pas la bonne. */
+export function errorSound() {
+  const ac = audio()
+  const t = ac.currentTime
+  const gain = ac.createGain()
+  gain.gain.setValueAtTime(0.0001, t)
+  gain.gain.exponentialRampToValueAtTime(0.18, t + 0.01)
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.22)
+  gain.connect(out())
+  for (const f of [180, 190]) {
+    const osc = ac.createOscillator()
+    osc.type = 'triangle'
+    osc.frequency.setValueAtTime(f, t)
+    osc.frequency.exponentialRampToValueAtTime(f * 0.7, t + 0.2)
+    osc.connect(gain)
+    osc.start(t)
+    osc.stop(t + 0.25)
+  }
 }
 
 const freq = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12)

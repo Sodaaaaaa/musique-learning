@@ -920,3 +920,29 @@ body { padding-bottom: 56px; }
 @media (max-width: 700px) { .grid.home-side { grid-template-columns: 1fr; } }
 .speed-note { color: var(--muted); margin-top: -4px; }
 .profile-locked p { margin: 6px 0; }
+
+/* Fausse note dans les jeux de notes : grand ✗ rouge bien visible, qui s'efface. */
+.miss-wrap { position: relative; }
+.miss-flash {
+  display: block; width: fit-content; margin: 6px auto; padding: 4px 14px; border-radius: 999px;
+  background: #fde2e2; color: #c0262d; font-weight: 800; font-size: 1.5rem; line-height: 1.2;
+  animation: miss-pop 1.4s ease-out forwards;
+}
+.miss-wrap .miss-flash { position: absolute; top: 8px; right: 8px; margin: 0; }
+.miss-flash span { font-size: 1.1rem; font-weight: 700; }
+@keyframes miss-pop {
+  0% { transform: scale(0.6); opacity: 0; }
+  12% { transform: scale(1.12); opacity: 1; }
+  25% { transform: scale(1); }
+  75% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* Élément choisi au piano (Do / La♯ pour se déplacer, Si ou la pédale pour l'ouvrir). */
+.piano-focus { outline: 3px solid #3b82f6 !important; outline-offset: 3px; border-radius: 8px; box-shadow: 0 0 0 6px rgba(59, 130, 246, 0.18); }
+
+/* Connexion par mot de passe */
+.login-form { display: grid; gap: 8px; max-width: 420px; }
+.login-form input { width: 100%; }
+.login-more { margin: 10px 0; }
+.login-more summary { cursor: pointer; color: var(--muted, #666); font-size: 0.92rem; }

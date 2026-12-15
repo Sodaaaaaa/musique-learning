@@ -77,27 +77,29 @@ export function SessionStarter({ compact }: { compact?: boolean }) {
   )
 }
 
-/** Minuteur affiché dans l'en-tête. */
+/** Avancement de la séance dans l'en-tête : les étapes faites (pas de compte à rebours, c'est stressant). */
 export function SessionTimer() {
   const { activeSession } = useStore()
   const now = useNow()
   if (!activeSession) return null
-  const left = activeSession.start + activeSession.plannedMs - now
-  const pct = Math.min(100, ((now - activeSession.start) / activeSession.plannedMs) * 100)
+  const plan = activeSession.plan
+  const step = Math.min(activeSession.step ?? 0, plan?.length ?? 0)
+  const pct = plan?.length ? (step / plan.length) * 100 : Math.min(100, ((now - activeSession.start) / activeSession.plannedMs) * 100)
   return (
-    <div className="session-timer" title="Temps restant dans la session">
+    <div className="session-timer" title="Avancement de la séance">
       <span className="timer-bar" style={{ width: `${pct}%` }} />
-      <a href="#/seance" className="timer-link">⏱ {left > 0 ? fmt(left) : 'terminé'}</a>
+      <a href="#/seance" className="timer-link">{plan?.length ? `🎯 Étape ${Math.min(step + 1, plan.length)}/${plan.length}` : `⏱ ${fmt(now - activeSession.start)}`}</a>
       <button className="link" onClick={() => endSession()}>Terminer</button>
     </div>
   )
 }
 
-/** Fenêtre affichée quand le temps prévu est écoulé. */
+/** Fenêtre affichée quand le temps prévu est écoulé — seulement pour une séance libre (sans programme) :
+ *  une séance avec programme se termine à la fin de ses étapes, jamais au milieu d'un exercice. */
 export function SessionEndModal() {
   const { activeSession } = useStore()
   const now = useNow()
-  const due = activeSession && !activeSession.endPromptShown && now >= activeSession.start + activeSession.plannedMs
+  const due = activeSession && !activeSession.plan?.length && !activeSession.endPromptShown && now >= activeSession.start + activeSession.plannedMs
   useEffect(() => {
     if (due) markEndPromptShown()
   }, [due])

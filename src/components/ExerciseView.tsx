@@ -27,8 +27,12 @@ export function rhythmPiece(patterns: string[], bars: number, tempo = 70, beats 
 
 export function ExerciseView({ ex, onFinish, scored }: { ex: Exercise; scored?: boolean; onFinish: (acc: number, details?: ExerciseDetails) => void }) {
   // Pour le rythme : une nouvelle suite à chaque essai (le composant parent change de clé).
-  const sightPiece = useMemo(() => (ex.kind === 'sight' ? genSight(ex.level) : null), [ex])
-  const rhythmXml = useMemo(() => (ex.kind === 'rhythm' ? pieceToMusicXml(rhythmPiece(ex.patterns, ex.bars, ex.tempo, ex.beats, ex.beatType)) : ''), [ex])
+  // Clé stable : dans une séance, l'objet exercice est recréé à chaque note jouée (le store change) ;
+  // sans ça, une nouvelle partition aléatoire était tirée à chaque note et l'exercice repartait de zéro.
+  const exKey = JSON.stringify(ex)
+  const sightPiece = useMemo(() => (ex.kind === 'sight' ? genSight(ex.level) : null), [exKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  const sightXml = useMemo(() => (sightPiece ? pieceToMusicXml(sightPiece) : ''), [sightPiece])
+  const rhythmXml = useMemo(() => (ex.kind === 'rhythm' ? pieceToMusicXml(rhythmPiece(ex.patterns, ex.bars, ex.tempo, ex.beats, ex.beatType)) : ''), [exKey]) // eslint-disable-line react-hooks/exhaustive-deps
   if (ex.kind === 'keys') return <KeyFinder targets={ex.targets} rounds={ex.rounds} onFinish={onFinish} />
   if (ex.kind === 'reading') return <NoteReading pool={ex.pool} rounds={ex.durationSec ? undefined : (ex.rounds ?? 12)} durationSec={ex.durationSec} onFinish={onFinish} />
   if (ex.kind === 'ear') return <EarTraining pool={ex.pool} length={ex.length} rounds={ex.rounds} onFinish={(a) => onFinish(a)} />
@@ -40,7 +44,7 @@ export function ExerciseView({ ex, onFinish, scored }: { ex: Exercise; scored?: 
   }
   if (ex.kind === 'sight' && sightPiece) {
     const hands = sightPiece.lh ? (sightPiece.rh.includes('r') && !/[A-G]/.test(sightPiece.rh) ? 'left' : 'both') : 'right'
-    return <ScorePlayer xml={pieceToMusicXml(sightPiece)} tempo={sightPiece.tempo} initialMode={ex.mode ?? 'tempo'} initialHands={hands} lockMode printed={ex.printed} onFinish={(r) => onFinish(r.accuracy)} />
+    return <ScorePlayer xml={sightXml} tempo={sightPiece.tempo} initialMode={ex.mode ?? 'tempo'} initialHands={hands} lockMode printed={ex.printed} onFinish={(r) => onFinish(r.accuracy)} />
   }
   if (ex.kind !== 'piece') return null
   const piece = pieceById(ex.pieceId)!

@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { lessonById } from '../data/curriculum'
 import { buildQuiz, type QuizQ } from '../data/quizzes'
-import { audioNow, playNote, successSound } from '../music/audio'
+import { audioNow, errorSound, playNote, successSound } from '../music/audio'
 import { useNoteInput } from '../music/input'
 import { midiLabel, noteLabel, noteToMidi, splitClef } from '../music/notes'
 import { recordQuiz, useStore } from '../store'
@@ -46,6 +46,7 @@ export function Quiz({ lessonIds, count = 6, onFinish }: { lessonIds: string[]; 
     if (verdict) return
     setVerdict({ ok, msg })
     if (ok) successSound()
+    else errorSound()
     if (ok) timer.current = window.setTimeout(next, 1300)
   }
   const answersRef = useRef<boolean[]>([])

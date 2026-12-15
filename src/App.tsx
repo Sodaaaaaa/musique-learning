@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { initPianoNav } from './ui/pianoNav'
+import { initWakeLock } from './ui/wakeLock'
 import { PianoRemote } from './components/PianoRemote'
 import { initComputerKeyboard, initMidi, setMidiThroughApp, useMidiStatus, usePedal } from './music/input'
 import { loadPiano, unlockAudioOnGesture } from './music/audio'
@@ -59,6 +60,7 @@ export default function App() {
     void initMidi()
     initComputerKeyboard()
     initPianoNav()
+    initWakeLock()
     unlockAudioOnGesture()
     initAuth()
   }, [])
